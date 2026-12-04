@@ -8,7 +8,7 @@ compatibility_date = "2026-11-01"
 binding = "DB"
 database_name = "sigil-db"
 # Paste your D1 database ID below (see SETUP.md step 2).
-database_id = "PASTE-YOUR-D1-DATABASE-ID-HERE"
+database_id = "a4ac3c0b-8be4-4ede-a046-579f8bbf838c"
 migrations_dir = "migrations"
 
 [vars]
