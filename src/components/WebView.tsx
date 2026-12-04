@@ -178,6 +178,62 @@ function Metals() {
   );
 }
 
+/** A pointed spike radiating out from the frame at `a` degrees. */
+function spike(a: number, base: number, tip: number, w: number): string {
+  const dw = ((w / base) * 180) / Math.PI;
+  const pts = [pol(tip, a), pol(base, a + dw), pol(base - 3, a), pol(base, a - dw)];
+  return 'M' + pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' L') + ' Z';
+}
+
+const CARDINAL = [-90, 0, 90, 180];
+const DIAGONAL = [-45, 45, 135, -135];
+/** How far each tier's ornament reaches from the centre (Common → Mythic). */
+const ORNAMENT_REACH = [28, 30, 32, 35, 40];
+
+/** Behind-the-frame spikes: more and longer for rarer tiers. */
+function OrnamentBack({ rank, tierId }: { rank: number; tierId: string }) {
+  const metal = `url(#ks-metal-${tierId})`;
+  if (rank < 2) return null;
+  return (
+    <g className="ks-orn">
+      {rank === 4 &&
+        Array.from({ length: 8 }, (_, i) => -67.5 + i * 45).map((a) => (
+          <path key={'m' + a} d={spike(a, 21, 28, 2.6)} fill="url(#metal-gold)" />
+        ))}
+      {rank >= 3 && DIAGONAL.map((a) => <path key={'d' + a} d={spike(a, 21, rank === 4 ? 31 : 30, 3.6)} fill="url(#metal-gold)" />)}
+      {CARDINAL.map((a) => (
+        <path key={'c' + a} d={spike(a, 21, ORNAMENT_REACH[rank] - (rank === 4 ? 3 : 0), 4.6)} fill={metal} />
+      ))}
+    </g>
+  );
+}
+
+/** Over-the-frame studs and rings. */
+function OrnamentFront({ rank }: { rank: number }) {
+  return (
+    <g className="ks-orn">
+      {rank === 0 && CARDINAL.map((a) => {
+        const [x, y] = pol(26.5, a);
+        return <circle key={a} cx={x} cy={y} r={1.3} fill="url(#metal-gold)" />;
+      })}
+      {rank === 1 && CARDINAL.map((a) => {
+        const [x, y] = pol(26.5, a);
+        return <path key={a} d={`M${x},${y - 3.4} L${x + 3.4},${y} L${x},${y + 3.4} L${x - 3.4},${y} Z`} fill="url(#metal-gold)" />;
+      })}
+      {rank === 2 && DIAGONAL.map((a) => {
+        const [x, y] = pol(25.5, a);
+        return <circle key={a} cx={x} cy={y} r={1.5} fill="url(#metal-gold)" />;
+      })}
+      {rank === 4 && (
+        <>
+          <circle r={38.5} className="ks-halo-ring" />
+          <Ticks r={38.5} count={32} />
+        </>
+      )}
+    </g>
+  );
+}
+
 interface NodeT { task: Task; x: number; y: number; angle: number; ring: number; progress: number | null; attention: string | null }
 interface HubT { id: string; name: string; x: number; y: number; angle: number; cat: Category }
 interface EdgeT { x1: number; y1: number; x2: number; y2: number; lit: boolean }
@@ -425,6 +481,8 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
             const tier = TIERS.find((t) => t.id === n.task.keystone)!;
             const done = n.task.status === 'done';
             const glow = done ? 'done' : tier.id;
+            const rank = TIERS.indexOf(tier);
+            const reach = ORNAMENT_REACH[rank];
             return (
               <g
                 key={n.task.id}
@@ -435,16 +493,18 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
               >
                 <circle r={44} fill={`url(#ks-glow-${glow})`} className="ks-glow" />
                 {done && <circle r={29} className="halo" />}
-                <circle r={32} className="hit" />
+                <circle r={Math.max(32, reach + 2)} className="hit" />
                 <g className="ks-frame">
+                  <OrnamentBack rank={rank} tierId={tier.id} />
                   <circle r={23} fill={`url(#ks-face-${tier.id})`} />
                   <circle r={23.5} className="ks-rim-gold" stroke="url(#metal-gold)" />
                   <circle r={20.6} className="ks-rim" stroke={`url(#ks-metal-${tier.id})`} />
                   <circle r={16.4} className="ks-inner" />
                   <path d="M0,-10 L10,0 L0,10 L-10,0 Z" fill={`url(#ks-gem-${glow})`} className="ks-gem" />
                   <path d="M-10,0 L0,-10 L0,0 Z" className="ks-facet" />
+                  <OrnamentFront rank={rank} />
                 </g>
-                <text y={38} className="node-label ks-label">{n.task.title.length > 26 ? n.task.title.slice(0, 25) + '…' : n.task.title}</text>
+                <text y={reach + 13} className="node-label ks-label">{n.task.title.length > 26 ? n.task.title.slice(0, 25) + '…' : n.task.title}</text>
               </g>
             );
           })}

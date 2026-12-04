@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { levelFromXp, totalXp } from './xp';
 import { syncNow, useSyncStatus } from './sync';
+import { applyUpdate, useUpdateReady } from './pwa';
 import type { Task } from './types';
 import WebView from './components/WebView';
 import ListView from './components/ListView';
@@ -26,6 +27,7 @@ export default function App() {
   const [draft, setDraft] = useState<Task | null>(null);
   const [capturing, setCapturing] = useState(false);
   const sync = useSyncStatus();
+  const updateReady = useUpdateReady();
 
   const xp = useMemo(() => totalXp(events), [events]);
   const lvl = levelFromXp(xp);
@@ -73,6 +75,13 @@ export default function App() {
       {(sync.state === 'signin' || sync.state === 'setup') && (
         <div className="banner" onClick={() => sync.state === 'signin' && location.reload()}>
           {sync.message} Your changes are safe on this device.
+        </div>
+      )}
+
+      {updateReady && (
+        <div className="update-bar" role="status">
+          <span>A new version of Sigil is ready.</span>
+          <button className="update-btn" onClick={applyUpdate}>Update</button>
         </div>
       )}
 

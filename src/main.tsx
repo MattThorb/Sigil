@@ -6,9 +6,7 @@ import './styles.css';
 import App from './App';
 import { seedIfEmpty } from './db';
 import { startSync } from './sync';
-import { registerSW } from 'virtual:pwa-register';
-
-registerSW({ immediate: true });
+import './pwa';
 
 seedIfEmpty().finally(() => startSync());
 
