@@ -1,7 +1,8 @@
 /**
  * Service worker registration and update notice.
  * A new version waits until you tap "Update", so nothing reloads mid-edit.
- * Checks for a new version when the app is reopened and every 30 minutes while open
+ * Checks for a new version when the app is reopened or focused (at most once a minute)
+ * and every 30 minutes while open
  * (iOS home-screen apps otherwise only check on a full restart).
  */
 import { useSyncExternalStore } from 'react';
@@ -18,13 +19,18 @@ const updateSW = registerSW({
   },
   onRegisteredSW(_url, reg) {
     if (!reg) return;
+    let lastCheck = Date.now();
     const check = () => {
-      if (navigator.onLine && !reg.installing) reg.update().catch(() => {});
+      if (!navigator.onLine || reg.installing || Date.now() - lastCheck < 60_000) return;
+      lastCheck = Date.now();
+      reg.update().catch(() => {});
     };
     setInterval(check, 30 * 60_000);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') check();
     });
+    // Desktop: clicking back into the window doesn't change visibility, so check on focus too.
+    window.addEventListener('focus', check);
   },
 });
 
