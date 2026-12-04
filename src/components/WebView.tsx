@@ -1,0 +1,349 @@
+/**
+ * The passive-tree view: you in the centre, four category segments around you,
+ * area hubs branching off each segment, then tasks branching outwards.
+ * Keystones (bucket list) sit on the outer rim.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { select } from 'd3-selection';
+import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
+import 'd3-transition';
+import type { Area, Category, SigilEvent, Task } from '../types';
+import { CATEGORIES, TIERS } from '../types';
+import { needsAttention, progressOf } from '../xp';
+import { Icon } from './Icon';
+
+interface Props {
+  tasks: Task[];
+  areas: Area[];
+  events: SigilEvent[];
+  level: { level: number; pct: number };
+  name: string;
+  onOpen: (id: string) => void;
+}
+
+const QUAD: Record<Category, [number, number]> = {
+  need_do: [-90, 0],
+  want_do: [0, 90],
+  want_buy: [90, 180],
+  need_buy: [180, 270],
+};
+const SEG_COLOR: Record<Category, string> = {
+  need_do: '#5a3220',
+  want_do: '#2f4a2a',
+  want_buy: '#47304f',
+  need_buy: '#233a52',
+};
+
+const CENTER_R = 44;
+const SEG_IN = 58;
+const SEG_OUT = 96;
+const HUB_R = 150;
+const TASK_R0 = 215;
+const RING_GAP = 50;
+const NODE_SPACING = 34;
+const RECENT_DONE_MS = 14 * 86400_000;
+
+const rad = (d: number) => (d * Math.PI) / 180;
+const pol = (r: number, deg: number): [number, number] => [r * Math.cos(rad(deg)), r * Math.sin(rad(deg))];
+
+function annulus(r0: number, r1: number, a0: number, a1: number): string {
+  const [x0, y0] = pol(r1, a0);
+  const [x1, y1] = pol(r1, a1);
+  const [x2, y2] = pol(r0, a1);
+  const [x3, y3] = pol(r0, a0);
+  const large = a1 - a0 > 180 ? 1 : 0;
+  return `M${x0},${y0} A${r1},${r1} 0 ${large} 1 ${x1},${y1} L${x2},${y2} A${r0},${r0} 0 ${large} 0 ${x3},${y3} Z`;
+}
+
+function arcPath(r: number, a0: number, a1: number, reverse: boolean): string {
+  const [sx, sy] = pol(r, reverse ? a1 : a0);
+  const [ex, ey] = pol(r, reverse ? a0 : a1);
+  return `M${sx},${sy} A${r},${r} 0 0 ${reverse ? 0 : 1} ${ex},${ey}`;
+}
+
+interface NodeT { task: Task; x: number; y: number; angle: number; ring: number; progress: number | null; attention: string | null }
+interface HubT { id: string; name: string; x: number; y: number; angle: number; cat: Category }
+interface EdgeT { x1: number; y1: number; x2: number; y2: number; lit: boolean }
+
+function layout(tasks: Task[], areas: Area[], events: SigilEvent[], showAllDone: boolean) {
+  const now = Date.now();
+  const visible = tasks.filter(
+    (t) => t.category && (t.status !== 'done' || showAllDone || t.keystone || now - (t.completedAt ?? 0) < RECENT_DONE_MS),
+  );
+  const areaOrder = new Map(areas.map((a, i) => [a.id, i]));
+  const areaName = new Map(areas.map((a) => [a.id, a.name]));
+
+  const nodes: NodeT[] = [];
+  const keystones: NodeT[] = [];
+  const hubs: HubT[] = [];
+  const edges: EdgeT[] = [];
+  let maxR = TASK_R0;
+
+  type Group = { cat: Category; areaId: string; slice: [number, number]; normal: Task[]; keys: Task[] };
+  const groups: Group[] = [];
+
+  for (const c of CATEGORIES) {
+    const inCat = visible.filter((t) => t.category === c.id);
+    const byArea = new Map<string, Task[]>();
+    for (const t of inCat) {
+      const k = t.areaId && areaName.has(t.areaId) ? t.areaId : '_general';
+      byArea.set(k, [...(byArea.get(k) ?? []), t]);
+    }
+    const keys = [...byArea.keys()].sort((a, b) => (areaOrder.get(a) ?? 99) - (areaOrder.get(b) ?? 99));
+    const [q0, q1] = QUAD[c.id];
+    const pad = 5;
+    const span = q1 - q0 - pad * 2;
+    const total = keys.reduce((s, k) => s + Math.max(1.5, byArea.get(k)!.length), 0);
+    let a = q0 + pad;
+    keys.forEach((k) => {
+      const w = (span * Math.max(1.5, byArea.get(k)!.length)) / total;
+      const list = byArea.get(k)!;
+      const sortFn = (x: Task, y: Task) =>
+        (x.status === 'done' ? 1 : 0) - (y.status === 'done' ? 1 : 0) || y.importance - x.importance || x.createdAt - y.createdAt;
+      groups.push({
+        cat: c.id,
+        areaId: k,
+        slice: [a, a + w],
+        normal: list.filter((t) => !t.keystone).sort(sortFn),
+        keys: list.filter((t) => t.keystone).sort(sortFn),
+      });
+      a += w;
+    });
+  }
+
+  for (const g of groups) {
+    const [a0, a1] = g.slice;
+    const mid = (a0 + a1) / 2;
+    const idx = hubs.filter((h) => h.cat === g.cat).length;
+    const hubR = HUB_R + (idx % 2) * 26;
+    const [hx, hy] = pol(hubR, mid);
+    hubs.push({ id: g.areaId, name: areaName.get(g.areaId) ?? 'General', x: hx, y: hy, angle: mid, cat: g.cat });
+    const [sx, sy] = pol(SEG_OUT, mid);
+    const anyDone = [...g.normal, ...g.keys].some((t) => t.status === 'done');
+    edges.push({ x1: sx, y1: sy, x2: hx, y2: hy, lit: anyDone });
+
+    // Fill rings outward.
+    const rings: NodeT[][] = [];
+    let i = 0;
+    let ring = 0;
+    const sliceRad = rad(a1 - a0);
+    while (i < g.normal.length) {
+      const r = TASK_R0 + ring * RING_GAP;
+      const cap = Math.max(1, Math.floor((sliceRad * r) / NODE_SPACING));
+      const chunk = g.normal.slice(i, i + cap);
+      const step = (a1 - a0) / chunk.length;
+      rings.push(
+        chunk.map((task, j) => {
+          const ang = a0 + step * (j + 0.5);
+          const [x, y] = pol(r, ang);
+          return { task, x, y, angle: ang, ring, progress: progressOf(task, events), attention: needsAttention(task) };
+        }),
+      );
+      maxR = Math.max(maxR, r);
+      i += cap;
+      ring += 1;
+    }
+    rings.forEach((list, ri) => {
+      for (const n of list) {
+        let parent: { x: number; y: number } = { x: hx, y: hy };
+        if (ri > 0) {
+          parent = rings[ri - 1].reduce((best, p) => (Math.abs(p.angle - n.angle) < Math.abs(best.angle - n.angle) ? p : best));
+        }
+        edges.push({ x1: parent.x, y1: parent.y, x2: n.x, y2: n.y, lit: n.task.status === 'done' });
+        nodes.push(n);
+      }
+    });
+    (g as Group & { rings: NodeT[][] }).rings = rings;
+  }
+
+  // Keystones on the outer rim.
+  const rimR = Math.max(maxR + 78, 300);
+  for (const g of groups as (Group & { rings: NodeT[][] })[]) {
+    if (!g.keys.length) continue;
+    const [a0, a1] = g.slice;
+    const step = (a1 - a0) / g.keys.length;
+    const hub = hubs.find((h) => h.id === g.areaId && h.cat === g.cat)!;
+    g.keys.forEach((task, j) => {
+      const ang = a0 + step * (j + 0.5);
+      const [x, y] = pol(rimR, ang);
+      const outer = g.rings.length ? g.rings[g.rings.length - 1] : [];
+      const parent = outer.length
+        ? outer.reduce((best, p) => (Math.abs(p.angle - ang) < Math.abs(best.angle - ang) ? p : best))
+        : { x: hub.x, y: hub.y };
+      edges.push({ x1: parent.x, y1: parent.y, x2: x, y2: y, lit: task.status === 'done' });
+      keystones.push({ task, x, y, angle: ang, ring: 99, progress: progressOf(task, events), attention: null });
+    });
+  }
+
+  return { nodes, keystones, hubs, edges, radius: rimR + 40 };
+}
+
+export default function WebView({ tasks, areas, events, level, name, onOpen }: Props) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const gRef = useRef<SVGGElement>(null);
+  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [labels, setLabels] = useState(false);
+  const data = useMemo(() => layout(tasks, areas, events, showAll), [tasks, areas, events, showAll]);
+  const radiusRef = useRef(data.radius);
+  radiusRef.current = data.radius;
+
+  const fit = (animate = true) => {
+    const svg = svgRef.current;
+    if (!svg || !zoomRef.current) return;
+    const { width, height } = svg.getBoundingClientRect();
+    const k = (Math.min(width, height) / (radiusRef.current * 2)) * 1.18;
+    const t = zoomIdentity.translate(width / 2, height / 2).scale(k);
+    const sel = select(svg);
+    if (animate) sel.transition().duration(450).call(zoomRef.current.transform, t);
+    else sel.call(zoomRef.current.transform, t);
+  };
+
+  const focusQuadrant = (c: Category) => {
+    const svg = svgRef.current;
+    if (!svg || !zoomRef.current) return;
+    const { width, height } = svg.getBoundingClientRect();
+    const [a0, a1] = QUAD[c];
+    const [cx, cy] = pol(radiusRef.current * 0.5, (a0 + a1) / 2);
+    const k = Math.min(width, height) / (radiusRef.current * 1.15);
+    const t = zoomIdentity.translate(width / 2 - cx * k, height / 2 - cy * k).scale(k);
+    select(svg).transition().duration(550).call(zoomRef.current.transform, t);
+  };
+
+  useEffect(() => {
+    const svg = svgRef.current!;
+    const z = zoom<SVGSVGElement, unknown>()
+      .scaleExtent([0.25, 6])
+      .on('zoom', (ev) => {
+        gRef.current?.setAttribute('transform', ev.transform.toString());
+        const showLabels = ev.transform.k * (radiusRef.current / 300) > 1.9 || ev.transform.k > 2.2;
+        setLabels((cur) => (cur !== showLabels ? showLabels : cur));
+      });
+    zoomRef.current = z;
+    select(svg).call(z).on('dblclick.zoom', null);
+    fit(false);
+    const onResize = () => fit(false);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      select(svg).on('.zoom', null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const ringC = 2 * Math.PI * (CENTER_R + 7);
+  const empty = !data.nodes.length && !data.keystones.length;
+
+  return (
+    <div className="web-wrap">
+      <svg ref={svgRef} className={`web ${labels ? 'show-labels' : ''}`}>
+        <g ref={gRef}>
+          {/* faint guide rings */}
+          {[HUB_R, TASK_R0, data.radius - 40].map((r) => (
+            <circle key={r} r={r} className="guide" />
+          ))}
+
+          {/* category segments */}
+          {CATEGORIES.map((c) => {
+            const [a0, a1] = QUAD[c.id];
+            const bottom = a0 >= 0 && a1 <= 180;
+            const pathId = `seg-label-${c.id}`;
+            return (
+              <g key={c.id} className="segment" onClick={() => focusQuadrant(c.id)}>
+                <path d={annulus(SEG_IN, SEG_OUT, a0 + 2.5, a1 - 2.5)} fill={SEG_COLOR[c.id]} />
+                <path id={pathId} d={arcPath((SEG_IN + SEG_OUT) / 2 + (bottom ? 5 : -5), a0 + 4, a1 - 4, bottom)} fill="none" stroke="none" />
+                <text className="seg-label">
+                  <textPath href={`#${pathId}`} startOffset="50%" textAnchor="middle">
+                    {c.label}
+                  </textPath>
+                </text>
+              </g>
+            );
+          })}
+
+          {/* edges */}
+          {data.edges.map((e, i) => (
+            <line key={i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className={`edge ${e.lit ? 'lit' : ''}`} />
+          ))}
+
+          {/* area hubs */}
+          {data.hubs.map((h) => (
+            <g key={h.cat + h.id} className="hub" transform={`translate(${h.x},${h.y})`}>
+              <circle r={10} />
+              <circle r={4} className="hub-core" />
+              <text y={22} className="hub-label">{h.name}</text>
+            </g>
+          ))}
+
+          {/* tasks */}
+          {data.nodes.map((n) => {
+            const r = 7 + n.task.importance * 1.4;
+            const done = n.task.status === 'done';
+            const pc = 2 * Math.PI * (r + 4);
+            return (
+              <g
+                key={n.task.id}
+                className={`node ${done ? 'done' : ''} ${n.attention ? 'attn' : ''}`}
+                transform={`translate(${n.x},${n.y})`}
+                onClick={() => onOpen(n.task.id)}
+              >
+                <circle r={r + 10} className="hit" />
+                {done && <circle r={r + 7} className="halo" />}
+                <circle r={r} className="body" />
+                {n.progress !== null && !done && (
+                  <>
+                    <circle r={r + 4} className="prog-track" />
+                    <circle r={r + 4} className="prog" strokeDasharray={`${pc * n.progress} ${pc}`} transform="rotate(-90)" />
+                  </>
+                )}
+                {n.task.recurrence && <circle r={2.5} className="recur-dot" />}
+                <text y={r + 14} className="node-label">{n.task.title.length > 22 ? n.task.title.slice(0, 21) + '…' : n.task.title}</text>
+              </g>
+            );
+          })}
+
+          {/* keystones */}
+          {data.keystones.map((n) => {
+            const tier = TIERS.find((t) => t.id === n.task.keystone)!;
+            const done = n.task.status === 'done';
+            return (
+              <g
+                key={n.task.id}
+                className={`node keystone ${done ? 'done' : ''}`}
+                transform={`translate(${n.x},${n.y})`}
+                onClick={() => onOpen(n.task.id)}
+                style={{ ['--tier' as string]: tier.color }}
+              >
+                <circle r={32} className="hit" />
+                {done && <circle r={29} className="halo" />}
+                <circle r={22} className="ks-outer" />
+                <circle r={17} className="ks-inner" />
+                <path d="M0,-10 L10,0 L0,10 L-10,0 Z" className="ks-gem" />
+                <text y={38} className="node-label ks-label">{n.task.title.length > 26 ? n.task.title.slice(0, 25) + '…' : n.task.title}</text>
+              </g>
+            );
+          })}
+
+          {/* centre */}
+          <g className="centre" onClick={() => fit()}>
+            <circle r={CENTER_R + 7} className="xp-track" />
+            <circle r={CENTER_R + 7} className="xp-ring" strokeDasharray={`${ringC * level.pct} ${ringC}`} transform="rotate(-90)" />
+            <circle r={CENTER_R} className="centre-body" />
+            <text y={-4} className="centre-name">{name}</text>
+            <text y={16} className="centre-lv">Lv {level.level}</text>
+          </g>
+        </g>
+      </svg>
+
+      <div className="web-tools">
+        <button className="chip" onClick={() => fit()} aria-label="Fit to screen">
+          <Icon name="fit" size={16} />
+        </button>
+        <button className={`chip ${showAll ? 'on' : ''}`} onClick={() => setShowAll((v) => !v)}>
+          {showAll ? 'All done tasks' : 'Done: last 14 days'}
+        </button>
+      </div>
+      {empty && <div className="web-empty">Tap + to add your first task. It grows here.</div>}
+    </div>
+  );
+}

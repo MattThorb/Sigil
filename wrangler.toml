@@ -1,0 +1,20 @@
+# Cloudflare Pages config for Sigil.
+# Pages reads this file on every deploy, so bindings live here (not in the dashboard).
+name = "sigil"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sigil-db"
+# Paste your D1 database ID below (see SETUP.md step 2).
+database_id = "PASTE-YOUR-D1-DATABASE-ID-HERE"
+migrations_dir = "migrations"
+
+[vars]
+# Only this email may use the API (checked against the Cloudflare Access login).
+ALLOWED_EMAIL = "mattthor86@gmail.com"
+# Your Zero Trust team domain, e.g. "mattthor.cloudflareaccess.com" (see SETUP.md step 5).
+ACCESS_TEAM_DOMAIN = ""
+# The Application Audience (AUD) tag of the Sigil Access application (see SETUP.md step 5).
+ACCESS_AUD = ""
