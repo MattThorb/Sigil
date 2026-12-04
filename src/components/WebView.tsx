@@ -35,11 +35,12 @@ const QUAD: Record<Category, [number, number]> = {
   want_buy: [90, 180],
   need_buy: [180, 270],
 };
-const SEG_COLOR: Record<Category, string> = {
-  need_do: '#5a3220',
-  want_do: '#2f4a2a',
-  want_buy: '#47304f',
-  need_buy: '#233a52',
+/** Jewel tones for the four segments: deep (inner edge), main, and light (where light comes through). */
+const GEM: Record<Category, { deep: string; main: string; light: string }> = {
+  need_do: { deep: '#33050e', main: '#8a1530', light: '#c0344f' }, // ruby
+  want_do: { deep: '#052a18', main: '#14663f', light: '#2d9a63' }, // emerald
+  want_buy: { deep: '#200e36', main: '#542b7c', light: '#8659b8' }, // amethyst
+  need_buy: { deep: '#071a38', main: '#173f80', light: '#3a70bc' }, // sapphire
 };
 
 const CENTER_R = 44;
@@ -201,12 +202,21 @@ function Metals() {
         <stop offset="1" stopColor="#0a0806" />
       </radialGradient>
       {CATEGORIES.map((c) => (
+        // Gem body: deep at the inner edge, glowing brighter towards the outside.
         <radialGradient key={c.id} id={`seg-${c.id}`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={SEG_OUT}>
-          <stop offset={SEG_IN / SEG_OUT} stopColor={mix(SEG_COLOR[c.id], '#000000', 0.5)} />
-          <stop offset="0.85" stopColor={SEG_COLOR[c.id]} />
-          <stop offset="1" stopColor={mix(SEG_COLOR[c.id], '#ffffff', 0.12)} />
+          <stop offset={SEG_IN / SEG_OUT} stopColor={GEM[c.id].deep} />
+          <stop offset="0.78" stopColor={GEM[c.id].main} />
+          <stop offset="0.93" stopColor={GEM[c.id].light} />
+          <stop offset="1" stopColor={GEM[c.id].main} />
         </radialGradient>
       ))}
+      {/* Sheen on each gem: lit from the top-left, slightly shaded bottom-right. */}
+      <linearGradient id="gem-sheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#ffffff" stopOpacity="0.22" />
+        <stop offset="0.38" stopColor="#ffffff" stopOpacity="0.05" />
+        <stop offset="0.55" stopColor="#ffffff" stopOpacity="0" />
+        <stop offset="1" stopColor="#000000" stopOpacity="0.22" />
+      </linearGradient>
       <radialGradient id="hub-glow">
         <stop offset="0" stopColor="#c9a35a" stopOpacity="0.24" />
         <stop offset="0.5" stopColor="#c9a35a" stopOpacity="0.06" />
@@ -570,7 +580,9 @@ export default function WebView({ tasks, areas, events, level, name, onOpen, pau
               <g key={c.id} className="segment" onClick={() => focusQuadrant(c.id)}>
                 <path d={annulus(SEG_IN, SEG_OUT, a0 + 2.5, a1 - 2.5)} className="seg-sunk" />
                 <path d={annulus(SEG_IN, SEG_OUT, a0 + 2.5, a1 - 2.5)} fill={`url(#seg-${c.id})`} stroke="url(#metal-gold)" className="seg-body" />
+                <path d={annulus(SEG_IN, SEG_OUT, a0 + 2.5, a1 - 2.5)} fill="url(#gem-sheen)" className="seg-sheen" />
                 <path d={annulus(SEG_IN + 3, SEG_OUT - 3, a0 + 4.4, a1 - 4.4)} className="seg-inset" />
+                <path d={arcPath(SEG_OUT - 4.5, a0 + 9, a0 + 9 + (a1 - a0) * 0.32, false)} className="seg-glint" />
                 <path id={pathId} d={arcPath((SEG_IN + SEG_OUT) / 2 + (bottom ? 5 : -5), a0 + 4, a1 - 4, bottom)} fill="none" stroke="none" />
                 <text className="seg-label">
                   <textPath href={`#${pathId}`} startOffset="50%" textAnchor="middle">

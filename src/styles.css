@@ -127,12 +127,14 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .segment { cursor: pointer; }
 .segment .seg-body { stroke-width: 1.5; transition: filter .2s; }
 .segment:hover .seg-body { filter: brightness(1.3); }
-.segment .seg-inset { fill: none; stroke: rgba(255, 228, 175, .13); stroke-width: .7; pointer-events: none; }
+.segment .seg-inset { fill: none; stroke: rgba(255, 240, 220, .18); stroke-width: .7; pointer-events: none; }
+.segment .seg-sheen { pointer-events: none; }
+.segment .seg-glint { fill: none; stroke: rgba(255, 255, 255, .35); stroke-width: 1.4; stroke-linecap: round; pointer-events: none; }
 .segment .seg-sunk { fill: none; stroke: rgba(30, 18, 6, .75); stroke-width: 4; pointer-events: none; }
 .gold-plate { pointer-events: none; }
 .gold-plate-rim { fill: none; stroke-width: 2; pointer-events: none; }
 .gold-plate-inner { fill: none; stroke: rgba(30, 18, 6, .8); stroke-width: 1.4; pointer-events: none; }
-.seg-label { font-family: var(--serif); font-size: 11.5px; fill: #e8d3a6; letter-spacing: .08em; pointer-events: none; text-transform: uppercase; }
+.seg-label { font-family: var(--serif); font-size: 11.5px; fill: #fbecd0; stroke: rgba(20, 8, 4, .45); stroke-width: 1.6px; paint-order: stroke; stroke-linejoin: round; letter-spacing: .08em; pointer-events: none; text-transform: uppercase; }
 .edge { stroke: #3d3326; stroke-width: 2; transition: stroke .6s; }
 .edge.lit { stroke: #7fa848; }
 .edge-glow { stroke: rgba(143, 209, 79, .14); stroke-width: 7; stroke-linecap: round; pointer-events: none; }
@@ -324,7 +326,7 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .cat-buttons .chip.guessed { border-style: dashed; border-color: var(--c); color: var(--text); background: color-mix(in srgb, var(--c) 14%, transparent); }
 .cat-buttons { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .cat-buttons .chip { justify-content: center; padding: 7px 4px; font-size: 12px; }
-.cat-need_do { --c: #b0643f; } .cat-want_do { --c: #6f9a4f; } .cat-need_buy { --c: #4f82b0; } .cat-want_buy { --c: #9a6fb0; }
+.cat-need_do { --c: #c8394f; } .cat-want_do { --c: #34a26a; } .cat-need_buy { --c: #3f78c8; } .cat-want_buy { --c: #9466c8; }
 .cat-buttons .chip:hover { border-color: var(--c); color: var(--text); background: color-mix(in srgb, var(--c) 18%, transparent); }
 
 /* ---------- sheets ---------- */
