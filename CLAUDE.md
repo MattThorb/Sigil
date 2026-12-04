@@ -106,7 +106,7 @@ XP = (2 + min(est, 240)/10) × importance × (1 + waiting + combo + streak) + pu
   - Structure: centre (name, level, XP ring), segment ring, area hubs, tasks in rings, Keystones on the outer rim.
   - Done tasks show for 14 days, with a toggle to show all.
 - `ListView`: search, category/area filters, attention items first, Keystones last.
-- `InboxView`: the holding area for uncategorised quick captures.
+- `InboxView`: the holding area for uncategorised quick captures. Each item shows a suggested category and area with Accept (and "Accept all"). Suggestions come from `src/suggest.ts`: a built-in UK word list plus learning from Matt's filed tasks. Offline, computed live, nothing stored.
 - `CaptureSheet`: quick capture with shortcuts.
 - `TaskSheet`: full editor with a sticky header and close button, swipe-down to close, history, timer, subtasks.
 - `StatsView`: level, metrics, 16-week heatmap, Keystones by tier, spend, area editor, CSV export, sync status.
