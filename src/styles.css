@@ -124,24 +124,35 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .segment:hover path:first-child { filter: brightness(1.35); }
 .seg-label { font-family: var(--serif); font-size: 11.5px; fill: #e8d3a6; letter-spacing: .08em; pointer-events: none; text-transform: uppercase; }
 .edge { stroke: #3d3326; stroke-width: 2; transition: stroke .6s; }
-.edge.lit { stroke: #6e8f3a; }
+.edge.lit { stroke: #7fa848; }
+.edge-glow { stroke: rgba(143, 209, 79, .14); stroke-width: 7; stroke-linecap: round; pointer-events: none; }
+/* Completion light: one bright dash that runs from the centre out to the task */
+.pulse path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: .22 3; stroke-dashoffset: .22; animation: pulse-run var(--dur) cubic-bezier(.4, 0, .25, 1) forwards; pointer-events: none; }
+.pulse-glow { stroke: rgba(180, 240, 120, .45); stroke-width: 12; }
+.pulse-core { stroke: #f2ffe0; stroke-width: 3.2; }
+@keyframes pulse-run { to { stroke-dashoffset: -1; } }
+.flare { fill: none; stroke: #c9f59a; stroke-width: 2; pointer-events: none; animation: flare 1s ease-out both; }
+@keyframes flare { 0% { opacity: 0; transform: scale(.4); } 12% { opacity: .9; } 100% { opacity: 0; transform: scale(2.8); } }
 .hub circle { pointer-events: none; }
 .hub .hub-rim { fill: none; stroke-width: 2.6; }
+.hub .hub-icon { fill: none; stroke: #e2c584; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .hub .hub-hair { fill: none; stroke: rgba(201, 163, 90, .35); stroke-width: .6; }
 .hub-label { font-size: 10px; fill: #bfa77a; text-anchor: middle; pointer-events: none; font-family: var(--serif); letter-spacing: .04em; }
 .node { cursor: pointer; }
 .node > * { transition: transform .2s ease; }
 .node .hit { fill: transparent; }
-.node .body { fill: #1a1510; stroke: #7c6646; stroke-width: 1.6; transition: fill .5s, stroke .5s; }
-.node:hover .body { transform: scale(1.18); }
+.node .node-rim { fill: none; stroke-width: 1.8; }
+.node.attn .node-rim { stroke: #e3a04a; stroke-width: 2.2; }
+.node .node-gem { opacity: .8; }
+.node.done .node-gem { opacity: 1; }
+.node .node-glow { pointer-events: none; animation: halo-in 1.2s ease both; }
+.node:hover .node-frame { transform: scale(1.18); }
 .node:hover .ks-frame { transform: scale(1.1); }
-.node.attn .body { stroke: #e3a04a; stroke-width: 2.2; }
-.node.done .body { fill: #6aa834; stroke: #b5ec7c; }
 .node .halo { fill: rgba(143, 209, 79, .22); animation: halo-in 1.2s ease both; }
 @keyframes halo-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
 .node .prog-track { fill: none; stroke: #2a231a; stroke-width: 2.5; }
 .node .prog { fill: none; stroke: var(--green); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dasharray .6s; }
-.node .recur-dot { fill: var(--gold); }
+.node .recur-dot { fill: #f1cd85; stroke: #1a140b; stroke-width: .6; }
 .node-label { font-size: 9.5px; fill: #cfc3ab; text-anchor: middle; pointer-events: none; opacity: 0; transition: opacity .25s; }
 .show-labels .node-label { opacity: 1; }
 .keystone .ks-glow { pointer-events: none; }

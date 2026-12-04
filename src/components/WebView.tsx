@@ -10,7 +10,7 @@ import 'd3-transition';
 import type { Area, Category, SigilEvent, Task } from '../types';
 import { CATEGORIES, TIERS } from '../types';
 import { needsAttention, progressOf } from '../xp';
-import { Icon } from './Icon';
+import { Icon, PATHS, areaIconKey } from './Icon';
 
 interface Props {
   tasks: Task[];
@@ -19,7 +19,15 @@ interface Props {
   level: { level: number; pct: number };
   name: string;
   onOpen: (id: string) => void;
+  /** A sheet is covering the tree: hold completion animations until it closes. */
+  paused?: boolean;
 }
+
+/** Tasks whose completion light has already played (kept across visits to the Web view). */
+const pulsed = new Set<string>();
+const PULSE_WINDOW_MS = 60_000;
+
+interface Pulse { id: string; d: string; x: number; y: number; dur: number }
 
 const QUAD: Record<Category, [number, number]> = {
   need_do: [-90, 0],
@@ -135,6 +143,35 @@ function Metals() {
         <stop offset="0.74" stopColor="#d9b46a" />
         <stop offset="1" stopColor="#6e5028" />
       </linearGradient>
+      <linearGradient id="metal-bronze" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#d9b678" />
+        <stop offset="0.35" stopColor="#8a6a3c" />
+        <stop offset="0.6" stopColor="#3e2e18" />
+        <stop offset="1" stopColor="#9c7a45" />
+      </linearGradient>
+      <radialGradient id="node-socket" cx="0.4" cy="0.35">
+        <stop offset="0" stopColor="#231c13" />
+        <stop offset="1" stopColor="#0b0907" />
+      </radialGradient>
+      <radialGradient id="node-gem-idle" cx="0.35" cy="0.3">
+        <stop offset="0" stopColor="#b8955a" />
+        <stop offset="1" stopColor="#3d2f1b" />
+      </radialGradient>
+      <radialGradient id="node-gem-attn" cx="0.35" cy="0.3">
+        <stop offset="0" stopColor="#ffd28a" />
+        <stop offset="0.55" stopColor="#e3a04a" />
+        <stop offset="1" stopColor="#6e4416" />
+      </radialGradient>
+      <radialGradient id="node-gem-done" cx="0.35" cy="0.3">
+        <stop offset="0" stopColor="#e9ffc9" />
+        <stop offset="0.45" stopColor="#8fd14f" />
+        <stop offset="1" stopColor="#2c4a17" />
+      </radialGradient>
+      <radialGradient id="node-glow-done">
+        <stop offset="0" stopColor="#8fd14f" stopOpacity="0.4" />
+        <stop offset="0.5" stopColor="#8fd14f" stopOpacity="0.1" />
+        <stop offset="1" stopColor="#8fd14f" stopOpacity="0" />
+      </radialGradient>
       <radialGradient id="hub-glow">
         <stop offset="0" stopColor="#c9a35a" stopOpacity="0.24" />
         <stop offset="0.5" stopColor="#c9a35a" stopOpacity="0.06" />
@@ -234,8 +271,10 @@ function OrnamentFront({ rank }: { rank: number }) {
   );
 }
 
-interface NodeT { task: Task; x: number; y: number; angle: number; ring: number; progress: number | null; attention: string | null }
-interface HubT { id: string; name: string; x: number; y: number; angle: number; cat: Category }
+type Pt = [number, number];
+/** `route`: the points from the centre out to this node, for the completion light. */
+interface NodeT { task: Task; x: number; y: number; angle: number; ring: number; progress: number | null; attention: string | null; route: Pt[] }
+interface HubT { id: string; name: string; x: number; y: number; angle: number; cat: Category; route: Pt[] }
 interface EdgeT { x1: number; y1: number; x2: number; y2: number; lit: boolean }
 
 function layout(tasks: Task[], areas: Area[], events: SigilEvent[], showAllDone: boolean) {
@@ -290,8 +329,9 @@ function layout(tasks: Task[], areas: Area[], events: SigilEvent[], showAllDone:
     const idx = hubs.filter((h) => h.cat === g.cat).length;
     const hubR = HUB_R + (idx % 2) * 26;
     const [hx, hy] = pol(hubR, mid);
-    hubs.push({ id: g.areaId, name: areaName.get(g.areaId) ?? 'General', x: hx, y: hy, angle: mid, cat: g.cat });
     const [sx, sy] = pol(SEG_OUT, mid);
+    const hubRoute: Pt[] = [pol(CENTER_R + 7, mid), [sx, sy], [hx, hy]];
+    hubs.push({ id: g.areaId, name: areaName.get(g.areaId) ?? 'General', x: hx, y: hy, angle: mid, cat: g.cat, route: hubRoute });
     const anyDone = [...g.normal, ...g.keys].some((t) => t.status === 'done');
     edges.push({ x1: sx, y1: sy, x2: hx, y2: hy, lit: anyDone });
 
@@ -309,7 +349,7 @@ function layout(tasks: Task[], areas: Area[], events: SigilEvent[], showAllDone:
         chunk.map((task, j) => {
           const ang = a0 + step * (j + 0.5);
           const [x, y] = pol(r, ang);
-          return { task, x, y, angle: ang, ring, progress: progressOf(task, events), attention: needsAttention(task) };
+          return { task, x, y, angle: ang, ring, progress: progressOf(task, events), attention: needsAttention(task), route: [] as Pt[] };
         }),
       );
       maxR = Math.max(maxR, r);
@@ -318,10 +358,11 @@ function layout(tasks: Task[], areas: Area[], events: SigilEvent[], showAllDone:
     }
     rings.forEach((list, ri) => {
       for (const n of list) {
-        let parent: { x: number; y: number } = { x: hx, y: hy };
+        let parent: { x: number; y: number; route: Pt[] } = { x: hx, y: hy, route: hubRoute };
         if (ri > 0) {
           parent = rings[ri - 1].reduce((best, p) => (Math.abs(p.angle - n.angle) < Math.abs(best.angle - n.angle) ? p : best));
         }
+        n.route = [...parent.route, [n.x, n.y]];
         edges.push({ x1: parent.x, y1: parent.y, x2: n.x, y2: n.y, lit: n.task.status === 'done' });
         nodes.push(n);
       }
@@ -342,16 +383,16 @@ function layout(tasks: Task[], areas: Area[], events: SigilEvent[], showAllDone:
       const outer = g.rings.length ? g.rings[g.rings.length - 1] : [];
       const parent = outer.length
         ? outer.reduce((best, p) => (Math.abs(p.angle - ang) < Math.abs(best.angle - ang) ? p : best))
-        : { x: hub.x, y: hub.y };
+        : { x: hub.x, y: hub.y, route: hub.route };
       edges.push({ x1: parent.x, y1: parent.y, x2: x, y2: y, lit: task.status === 'done' });
-      keystones.push({ task, x, y, angle: ang, ring: 99, progress: progressOf(task, events), attention: null });
+      keystones.push({ task, x, y, angle: ang, ring: 99, progress: progressOf(task, events), attention: null, route: [...parent.route, [x, y]] });
     });
   }
 
   return { nodes, keystones, hubs, edges, radius: rimR + 40 };
 }
 
-export default function WebView({ tasks, areas, events, level, name, onOpen }: Props) {
+export default function WebView({ tasks, areas, events, level, name, onOpen, paused = false }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const gRef = useRef<SVGGElement>(null);
   const contentRef = useRef<SVGGElement>(null);
@@ -430,6 +471,29 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
+  // Completion light: travels from the centre along the lines to a newly completed task.
+  const [pulses, setPulses] = useState<Pulse[]>([]);
+  useEffect(() => {
+    if (paused) return;
+    const now = Date.now();
+    const fresh = [...data.nodes, ...data.keystones].filter(
+      (n) => n.task.status === 'done' && now - (n.task.completedAt ?? 0) < PULSE_WINDOW_MS && !pulsed.has(n.task.id),
+    );
+    if (!fresh.length) return;
+    fresh.forEach((n) => pulsed.add(n.task.id));
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const added = fresh.map((n) => {
+      let len = 0;
+      for (let i = 1; i < n.route.length; i++) len += Math.hypot(n.route[i][0] - n.route[i - 1][0], n.route[i][1] - n.route[i - 1][1]);
+      const d = 'M' + n.route.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L');
+      return { id: n.task.id, d, x: n.x, y: n.y, dur: Math.min(2, Math.max(1.1, 0.7 + len / 360)) };
+    });
+    setPulses((cur) => [...cur, ...added]);
+    const longest = Math.max(...added.map((p) => p.dur));
+    // Not cleared on re-render: data changes again right after a completion (new event), and the pulse must still be removed.
+    setTimeout(() => setPulses((cur) => cur.filter((p) => !added.includes(p))), (longest + 1.2) * 1000);
+  }, [data, paused]);
+
   const ringC = 2 * Math.PI * (CENTER_R + 7);
   const empty = !data.nodes.length && !data.keystones.length;
 
@@ -460,21 +524,39 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
           })}
 
           {/* edges */}
+          {data.edges.filter((e) => e.lit).map((e, i) => (
+            <line key={'g' + i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className="edge-glow" />
+          ))}
           {data.edges.map((e, i) => (
             <line key={i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className={`edge ${e.lit ? 'lit' : ''}`} />
           ))}
 
-          {/* area hubs */}
-          {data.hubs.map((h) => (
-            <g key={h.cat + h.id} className="hub" transform={`translate(${h.x},${h.y})`}>
-              <circle r={26} fill="url(#hub-glow)" />
-              <circle r={10} fill="url(#hub-face)" />
-              <circle r={10} className="hub-rim" stroke="url(#metal-gold)" />
-              <circle r={6.6} className="hub-hair" />
-              <circle r={3.6} fill="url(#hub-core)" />
-              <text y={22} className="hub-label">{h.name}</text>
+          {/* completion light */}
+          {pulses.map((p) => (
+            <g key={'p' + p.id} className="pulse" style={{ ['--dur' as string]: `${p.dur}s` }}>
+              <path d={p.d} pathLength={1} className="pulse-glow" />
+              <path d={p.d} pathLength={1} className="pulse-core" />
             </g>
           ))}
+
+          {/* area hubs */}
+          {data.hubs.map((h) => {
+            const icon = areaIconKey(h.name);
+            return (
+              <g key={h.cat + h.id} className="hub" transform={`translate(${h.x},${h.y})`}>
+                <circle r={30} fill="url(#hub-glow)" />
+                <circle r={13} fill="url(#hub-face)" />
+                <circle r={13} className="hub-rim" stroke="url(#metal-gold)" />
+                <circle r={10.4} className="hub-hair" />
+                {icon ? (
+                  <path d={PATHS[icon]} className="hub-icon" transform="translate(-7.2,-7.2) scale(0.6)" />
+                ) : (
+                  <circle r={3.6} fill="url(#hub-core)" />
+                )}
+                <text y={26} className="hub-label">{h.name}</text>
+              </g>
+            );
+          })}
 
           {/* tasks */}
           {data.nodes.map((n) => {
@@ -488,16 +570,20 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
                 transform={`translate(${n.x},${n.y})`}
                 onClick={() => onOpen(n.task.id)}
               >
+                {done && <circle r={r + 14} fill="url(#node-glow-done)" className="node-glow" />}
                 <circle r={r + 10} className="hit" />
-                {done && <circle r={r + 7} className="halo" />}
-                <circle r={r} className="body" />
+                <g className="node-frame">
+                  <circle r={r} fill="url(#node-socket)" />
+                  <circle r={r} className="node-rim" stroke={n.attention && !done ? undefined : 'url(#metal-bronze)'} />
+                  <circle r={r * 0.46} fill={`url(#node-gem-${done ? 'done' : n.attention ? 'attn' : 'idle'})`} className="node-gem" />
+                  {n.task.recurrence && <circle cy={-r} r={1.8} className="recur-dot" />}
+                </g>
                 {n.progress !== null && !done && (
                   <>
                     <circle r={r + 4} className="prog-track" />
                     <circle r={r + 4} className="prog" strokeDasharray={`${pc * n.progress} ${pc}`} transform="rotate(-90)" />
                   </>
                 )}
-                {n.task.recurrence && <circle r={2.5} className="recur-dot" />}
                 <text y={r + 14} className="node-label">{n.task.title.length > 22 ? n.task.title.slice(0, 21) + '…' : n.task.title}</text>
               </g>
             );
@@ -535,6 +621,13 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
               </g>
             );
           })}
+
+          {/* flare where the light arrives */}
+          {pulses.map((p) => (
+            <g key={'f' + p.id} transform={`translate(${p.x},${p.y})`} className="flare-wrap">
+              <circle r={12} className="flare" style={{ animationDelay: `${p.dur - 0.1}s` }} />
+            </g>
+          ))}
 
           {/* centre */}
           <g className="centre" onClick={() => fit()}>

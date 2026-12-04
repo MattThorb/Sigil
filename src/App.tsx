@@ -86,7 +86,7 @@ export default function App() {
       )}
 
       <main className="main">
-        {view === 'web' && <WebView tasks={tasks} areas={areas} events={events} level={lvl} name={name} onOpen={openTask} />}
+        {view === 'web' && <WebView tasks={tasks} areas={areas} events={events} level={lvl} name={name} onOpen={openTask} paused={!!openId || !!draft || capturing} />}
         {view === 'list' && <ListView tasks={tasks} areas={areas} events={events} onOpen={openTask} />}
         {view === 'inbox' && <InboxView tasks={tasks} areas={areas} onOpen={openTask} />}
         {view === 'stats' && <StatsView tasks={tasks} areas={areas} events={events} xp={xp} level={lvl} name={name} />}
