@@ -15,6 +15,6 @@ migrations_dir = "migrations"
 # Only this email may use the API (checked against the Cloudflare Access login).
 ALLOWED_EMAIL = "mattthor86@gmail.com"
 # Your Zero Trust team domain, e.g. "mattthor.cloudflareaccess.com" (see SETUP.md step 5).
-ACCESS_TEAM_DOMAIN = ""
+ACCESS_TEAM_DOMAIN = "hidden-cell-603e.cloudflareaccess.com"
 # The Application Audience (AUD) tag of the Sigil Access application (see SETUP.md step 5).
-ACCESS_AUD = ""
+ACCESS_AUD = "fe6d80fca7f5b33bf6b3a0454e8806202fff3b05003ec0525518ea096b0ad01f"
