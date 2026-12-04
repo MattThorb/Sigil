@@ -67,7 +67,7 @@ export default function CaptureSheet({ areas, onClose, onDetails }: Props) {
             className="capture-input"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="HDMI cable £12 #tech !nb"
+            placeholder="What do you want to do or buy?"
             enterKeyHint="done"
             autoComplete="off"
           />

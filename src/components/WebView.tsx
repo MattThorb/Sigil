@@ -354,6 +354,8 @@ function layout(tasks: Task[], areas: Area[], events: SigilEvent[], showAllDone:
 export default function WebView({ tasks, areas, events, level, name, onOpen }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const gRef = useRef<SVGGElement>(null);
+  const contentRef = useRef<SVGGElement>(null);
+  const userMoved = useRef(false);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [labels, setLabels] = useState(false);
@@ -361,12 +363,25 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
   const radiusRef = useRef(data.radius);
   radiusRef.current = data.radius;
 
+  /** Fit everything drawn (nodes and their names, not the backdrop) inside the clear part of the screen. */
   const fit = (animate = true) => {
     const svg = svgRef.current;
     if (!svg || !zoomRef.current) return;
     const { width, height } = svg.getBoundingClientRect();
-    const k = (Math.min(width, height) / (radiusRef.current * 2)) * 1.18;
-    const t = zoomIdentity.translate(width / 2, height / 2).scale(k);
+    // Room for the buttons at the top and the nav bar at the bottom.
+    const pad = { top: 60, bottom: 104, x: 10 };
+    const availW = Math.max(1, width - pad.x * 2);
+    const availH = Math.max(1, height - pad.top - pad.bottom);
+    const box = contentRef.current?.getBBox();
+    const baseK = (Math.min(width, height) / (radiusRef.current * 2)) * 1.18;
+    const maxK = baseK * 1.5; // so a small tree doesn't fill the screen with giant nodes
+    let t = zoomIdentity.translate(width / 2, height / 2).scale(baseK);
+    if (box && box.width > 0 && box.height > 0) {
+      const k = Math.min(availW / box.width, availH / box.height, maxK);
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      t = zoomIdentity.translate(pad.x + availW / 2 - cx * k, pad.top + availH / 2 - cy * k).scale(k);
+    }
     const sel = select(svg);
     if (animate) sel.transition().duration(450).call(zoomRef.current.transform, t);
     else sel.call(zoomRef.current.transform, t);
@@ -388,6 +403,7 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
     const z = zoom<SVGSVGElement, unknown>()
       .scaleExtent([0.25, 6])
       .on('zoom', (ev) => {
+        if (ev.sourceEvent) userMoved.current = true;
         gRef.current?.setAttribute('transform', ev.transform.toString());
         const showLabels = ev.transform.k * (radiusRef.current / 300) > 1.9 || ev.transform.k > 2.2;
         setLabels((cur) => (cur !== showLabels ? showLabels : cur));
@@ -395,6 +411,10 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
     zoomRef.current = z;
     select(svg).call(z).on('dblclick.zoom', null);
     fit(false);
+    // Label widths change once the Cinzel font has loaded.
+    document.fonts?.ready.then(() => {
+      if (!userMoved.current) fit(false);
+    });
     const onResize = () => fit(false);
     window.addEventListener('resize', onResize);
     return () => {
@@ -403,6 +423,12 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Tasks load a moment after the view appears: keep it fitted until you pan or zoom yourself.
+  useEffect(() => {
+    if (!userMoved.current) fit(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
 
   const ringC = 2 * Math.PI * (CENTER_R + 7);
   const empty = !data.nodes.length && !data.keystones.length;
@@ -413,6 +439,7 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
         <g ref={gRef}>
           <Metals />
           <Backdrop radius={data.radius} />
+          <g ref={contentRef}>
 
           {/* category segments */}
           {CATEGORIES.map((c) => {
@@ -516,6 +543,7 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
             <circle r={CENTER_R} className="centre-body" />
             <text y={-4} className="centre-name">{name}</text>
             <text y={16} className="centre-lv">Lv {level.level}</text>
+          </g>
           </g>
         </g>
       </svg>
