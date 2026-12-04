@@ -136,7 +136,7 @@ export function totalXp(events: SigilEvent[]): number {
   return events.reduce((sum, e) => sum + (e.xp || 0), 0);
 }
 
-/** Tasks worth flagging: overdue, or high importance and waiting a while. */
+/** Tasks worth flagging: overdue, or high importance and waiting a while (not Keystones). */
 export function needsAttention(task: Task, now = Date.now()): string | null {
   if (task.status === 'done' || task.deleted || !task.category) return null;
   if (task.dueDate) {
@@ -144,6 +144,8 @@ export function needsAttention(task: Task, now = Date.now()): string | null {
     if (due < now) return 'Overdue';
     if (due - now < 2 * 86400_000) return 'Due soon';
   }
+  // Keystones are long-term goals: only flag them for a due date, never for age.
+  if (task.keystone) return null;
   const days = (now - task.createdAt) / 86400_000;
   if (task.importance >= 4 && days > 3) return 'Critical';
   if (task.importance >= 3 && days > 14) return 'Waiting a while';
