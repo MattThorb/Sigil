@@ -114,6 +114,70 @@ function Backdrop({ radius }: { radius: number }) {
   );
 }
 
+/** Blend a hex colour towards another (t = 0 keeps a, t = 1 gives b). */
+function mix(a: string, b: string, t: number): string {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+const DONE_GREEN = '#8fd14f';
+
+/** Shared gradients for the metal rims, gems and glows. */
+function Metals() {
+  const tiers = [...TIERS.map((t) => ({ id: t.id, c: t.color })), { id: 'done', c: DONE_GREEN }];
+  return (
+    <defs>
+      <linearGradient id="metal-gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#f6e0a6" />
+        <stop offset="0.25" stopColor="#c9a35a" />
+        <stop offset="0.5" stopColor="#5e4422" />
+        <stop offset="0.74" stopColor="#d9b46a" />
+        <stop offset="1" stopColor="#6e5028" />
+      </linearGradient>
+      <radialGradient id="hub-glow">
+        <stop offset="0" stopColor="#c9a35a" stopOpacity="0.24" />
+        <stop offset="0.5" stopColor="#c9a35a" stopOpacity="0.06" />
+        <stop offset="1" stopColor="#c9a35a" stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id="hub-face" cx="0.4" cy="0.35">
+        <stop offset="0" stopColor="#2a2116" />
+        <stop offset="1" stopColor="#0d0a07" />
+      </radialGradient>
+      <radialGradient id="hub-core" cx="0.38" cy="0.32">
+        <stop offset="0" stopColor="#f8e2a8" />
+        <stop offset="0.6" stopColor="#c9a35a" />
+        <stop offset="1" stopColor="#6b4f26" />
+      </radialGradient>
+      {tiers.map(({ id, c }) => (
+        <g key={id}>
+          <linearGradient id={`ks-metal-${id}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor={mix(c, '#ffffff', 0.55)} />
+            <stop offset="0.3" stopColor={c} />
+            <stop offset="0.55" stopColor={mix(c, '#000000', 0.55)} />
+            <stop offset="0.78" stopColor={mix(c, '#ffffff', 0.2)} />
+            <stop offset="1" stopColor={mix(c, '#000000', 0.4)} />
+          </linearGradient>
+          <linearGradient id={`ks-gem-${id}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor={mix(c, '#ffffff', 0.6)} />
+            <stop offset="0.45" stopColor={c} />
+            <stop offset="1" stopColor={mix(c, '#000000', 0.5)} />
+          </linearGradient>
+          <radialGradient id={`ks-glow-${id}`}>
+            <stop offset="0" stopColor={c} stopOpacity="0.3" />
+            <stop offset="0.45" stopColor={c} stopOpacity="0.09" />
+            <stop offset="1" stopColor={c} stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={`ks-face-${id}`} cx="0.42" cy="0.36">
+            <stop offset="0" stopColor={mix(c, '#0e0b08', 0.72)} />
+            <stop offset="1" stopColor="#0c0a07" />
+          </radialGradient>
+        </g>
+      ))}
+    </defs>
+  );
+}
+
 interface NodeT { task: Task; x: number; y: number; angle: number; ring: number; progress: number | null; attention: string | null }
 interface HubT { id: string; name: string; x: number; y: number; angle: number; cat: Category }
 interface EdgeT { x1: number; y1: number; x2: number; y2: number; lit: boolean }
@@ -291,6 +355,7 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
     <div className="web-wrap">
       <svg ref={svgRef} className={`web ${labels ? 'show-labels' : ''}`}>
         <g ref={gRef}>
+          <Metals />
           <Backdrop radius={data.radius} />
 
           {/* category segments */}
@@ -319,8 +384,11 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
           {/* area hubs */}
           {data.hubs.map((h) => (
             <g key={h.cat + h.id} className="hub" transform={`translate(${h.x},${h.y})`}>
-              <circle r={10} />
-              <circle r={4} className="hub-core" />
+              <circle r={26} fill="url(#hub-glow)" />
+              <circle r={10} fill="url(#hub-face)" />
+              <circle r={10} className="hub-rim" stroke="url(#metal-gold)" />
+              <circle r={6.6} className="hub-hair" />
+              <circle r={3.6} fill="url(#hub-core)" />
               <text y={22} className="hub-label">{h.name}</text>
             </g>
           ))}
@@ -356,6 +424,7 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
           {data.keystones.map((n) => {
             const tier = TIERS.find((t) => t.id === n.task.keystone)!;
             const done = n.task.status === 'done';
+            const glow = done ? 'done' : tier.id;
             return (
               <g
                 key={n.task.id}
@@ -364,11 +433,17 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
                 onClick={() => onOpen(n.task.id)}
                 style={{ ['--tier' as string]: tier.color }}
               >
-                <circle r={32} className="hit" />
+                <circle r={44} fill={`url(#ks-glow-${glow})`} className="ks-glow" />
                 {done && <circle r={29} className="halo" />}
-                <circle r={22} className="ks-outer" />
-                <circle r={17} className="ks-inner" />
-                <path d="M0,-10 L10,0 L0,10 L-10,0 Z" className="ks-gem" />
+                <circle r={32} className="hit" />
+                <g className="ks-frame">
+                  <circle r={23} fill={`url(#ks-face-${tier.id})`} />
+                  <circle r={23.5} className="ks-rim-gold" stroke="url(#metal-gold)" />
+                  <circle r={20.6} className="ks-rim" stroke={`url(#ks-metal-${tier.id})`} />
+                  <circle r={16.4} className="ks-inner" />
+                  <path d="M0,-10 L10,0 L0,10 L-10,0 Z" fill={`url(#ks-gem-${glow})`} className="ks-gem" />
+                  <path d="M-10,0 L0,-10 L0,0 Z" className="ks-facet" />
+                </g>
                 <text y={38} className="node-label ks-label">{n.task.title.length > 26 ? n.task.title.slice(0, 25) + '…' : n.task.title}</text>
               </g>
             );

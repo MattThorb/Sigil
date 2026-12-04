@@ -111,14 +111,16 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .seg-label { font-family: var(--serif); font-size: 11.5px; fill: #e8d3a6; letter-spacing: .08em; pointer-events: none; text-transform: uppercase; }
 .edge { stroke: #3d3326; stroke-width: 2; transition: stroke .6s; }
 .edge.lit { stroke: #6e8f3a; }
-.hub circle:first-child { fill: #15110c; stroke: var(--gold); stroke-width: 1.6; }
-.hub .hub-core { fill: var(--gold-soft); }
+.hub circle { pointer-events: none; }
+.hub .hub-rim { fill: none; stroke-width: 2.6; }
+.hub .hub-hair { fill: none; stroke: rgba(201, 163, 90, .35); stroke-width: .6; }
 .hub-label { font-size: 10px; fill: #bfa77a; text-anchor: middle; pointer-events: none; font-family: var(--serif); letter-spacing: .04em; }
 .node { cursor: pointer; }
 .node > * { transition: transform .2s ease; }
 .node .hit { fill: transparent; }
 .node .body { fill: #1a1510; stroke: #7c6646; stroke-width: 1.6; transition: fill .5s, stroke .5s; }
-.node:hover .body, .node:hover .ks-outer { transform: scale(1.18); }
+.node:hover .body { transform: scale(1.18); }
+.node:hover .ks-frame { transform: scale(1.1); }
 .node.attn .body { stroke: #e3a04a; stroke-width: 2.2; }
 .node.done .body { fill: #6aa834; stroke: #b5ec7c; }
 .node .halo { fill: rgba(143, 209, 79, .22); animation: halo-in 1.2s ease both; }
@@ -128,13 +130,14 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .node .recur-dot { fill: var(--gold); }
 .node-label { font-size: 9.5px; fill: #cfc3ab; text-anchor: middle; pointer-events: none; opacity: 0; transition: opacity .25s; }
 .show-labels .node-label { opacity: 1; }
-.keystone .ks-outer { fill: #120f0b; stroke: var(--tier); stroke-width: 3; }
-.keystone .ks-inner { fill: none; stroke: var(--tier); stroke-width: 1; opacity: .6; }
-.keystone .ks-gem { fill: var(--tier); opacity: .35; transition: opacity .3s; }
-.keystone:hover .ks-gem { opacity: .7; }
-.keystone.done .ks-outer { fill: #22300f; }
-.keystone.done .ks-gem { opacity: 1; fill: #b5ec7c; }
-.keystone.done .halo { fill: rgba(143, 209, 79, .25); }
+.keystone .ks-glow { pointer-events: none; }
+.keystone .ks-rim-gold { fill: none; stroke-width: 1.6; }
+.keystone .ks-rim { fill: none; stroke-width: 3.4; }
+.keystone .ks-inner { fill: none; stroke: var(--tier); stroke-width: .8; opacity: .45; }
+.keystone .ks-gem { opacity: .75; transition: opacity .3s; }
+.keystone .ks-facet { fill: #fff; opacity: .16; pointer-events: none; }
+.keystone:hover .ks-gem, .keystone.done .ks-gem { opacity: 1; }
+.keystone.done .halo { fill: rgba(143, 209, 79, .18); }
 .ks-label { opacity: .85; font-family: var(--serif); fill: #e8d3a6; }
 .centre { cursor: pointer; }
 .centre-body { fill: #19140e; stroke: var(--gold); stroke-width: 2; }
