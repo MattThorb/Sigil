@@ -45,6 +45,9 @@ const SEG_COLOR: Record<Category, string> = {
 const CENTER_R = 44;
 const SEG_IN = 58;
 const SEG_OUT = 96;
+/** The gold plate behind the segments: from just outside the XP ring to just outside the segments. */
+const GOLD_IN = CENTER_R + 10;
+const GOLD_OUT = SEG_OUT + 7;
 const HUB_R = 150;
 const TASK_R0 = 215;
 const RING_GAP = 50;
@@ -61,6 +64,12 @@ function annulus(r0: number, r1: number, a0: number, a1: number): string {
   const [x3, y3] = pol(r0, a0);
   const large = a1 - a0 > 180 ? 1 : 0;
   return `M${x0},${y0} A${r1},${r1} 0 ${large} 1 ${x1},${y1} L${x2},${y2} A${r0},${r0} 0 ${large} 0 ${x3},${y3} Z`;
+}
+
+/** A full ring (donut) between two radii. */
+function ringPath(r0: number, r1: number): string {
+  const c = (r: number) => `M${r},0 A${r},${r} 0 1 1 ${-r},0 A${r},${r} 0 1 1 ${r},0 Z`;
+  return `${c(r1)} ${c(r0)}`;
 }
 
 function arcPath(r: number, a0: number, a1: number, reverse: boolean): string {
@@ -179,6 +188,13 @@ function Metals() {
         <stop offset="0.5" stopColor="#8fd14f" stopOpacity="0.1" />
         <stop offset="1" stopColor="#8fd14f" stopOpacity="0" />
       </radialGradient>
+      <linearGradient id="gold-plate" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#d6b46c" />
+        <stop offset="0.28" stopColor="#8f6c36" />
+        <stop offset="0.5" stopColor="#e2c27e" />
+        <stop offset="0.74" stopColor="#7d5c2b" />
+        <stop offset="1" stopColor="#b8914c" />
+      </linearGradient>
       <radialGradient id="centre-face" cx="0.45" cy="0.4">
         <stop offset="0" stopColor="#2b2116" />
         <stop offset="0.7" stopColor="#15100b" />
@@ -348,7 +364,7 @@ function layout(tasks: Task[], areas: Area[], events: SigilEvent[], showAllDone:
     const idx = hubs.filter((h) => h.cat === g.cat).length;
     const hubR = HUB_R + (idx % 2) * 26;
     const [hx, hy] = pol(hubR, mid);
-    const [sx, sy] = pol(SEG_OUT, mid);
+    const [sx, sy] = pol(GOLD_OUT, mid);
     const hubRoute: Pt[] = [pol(CENTER_R + 7, mid), [sx, sy], [hx, hy]];
     hubs.push({ id: g.areaId, name: areaName.get(g.areaId) ?? 'General', x: hx, y: hy, angle: mid, cat: g.cat, route: hubRoute });
     const anyDone = [...g.normal, ...g.keys].some((t) => t.status === 'done');
@@ -524,6 +540,11 @@ export default function WebView({ tasks, areas, events, level, name, onOpen, pau
           <Backdrop radius={data.radius} />
           <g ref={contentRef}>
 
+          {/* gold plate the segments sit in */}
+          <path d={ringPath(GOLD_IN, GOLD_OUT)} fill="url(#gold-plate)" fillRule="evenodd" className="gold-plate" />
+          <circle r={GOLD_OUT} className="gold-plate-rim" stroke="url(#metal-gold)" />
+          <circle r={GOLD_IN} className="gold-plate-inner" />
+
           {/* category segments */}
           {CATEGORIES.map((c) => {
             const [a0, a1] = QUAD[c.id];
@@ -531,6 +552,7 @@ export default function WebView({ tasks, areas, events, level, name, onOpen, pau
             const pathId = `seg-label-${c.id}`;
             return (
               <g key={c.id} className="segment" onClick={() => focusQuadrant(c.id)}>
+                <path d={annulus(SEG_IN, SEG_OUT, a0 + 2.5, a1 - 2.5)} className="seg-sunk" />
                 <path d={annulus(SEG_IN, SEG_OUT, a0 + 2.5, a1 - 2.5)} fill={`url(#seg-${c.id})`} stroke="url(#metal-gold)" className="seg-body" />
                 <path d={annulus(SEG_IN + 3, SEG_OUT - 3, a0 + 4.4, a1 - 4.4)} className="seg-inset" />
                 <path id={pathId} d={arcPath((SEG_IN + SEG_OUT) / 2 + (bottom ? 5 : -5), a0 + 4, a1 - 4, bottom)} fill="none" stroke="none" />
@@ -542,11 +564,10 @@ export default function WebView({ tasks, areas, events, level, name, onOpen, pau
               </g>
             );
           })}
-          {/* gold ring around the segments, with studs in the gaps */}
-          <circle r={SEG_OUT + 5} className="seg-bezel" stroke="url(#metal-gold)" />
+          {/* rivets in the gaps between segments */}
           {[-90, 0, 90, 180].map((a) => {
             const [x, y] = pol((SEG_IN + SEG_OUT) / 2, a);
-            return <path key={a} d={`M${x},${y - 5} L${x + 3.2},${y} L${x},${y + 5} L${x - 3.2},${y} Z`} fill="url(#metal-gold)" className="seg-stud" transform={`rotate(${a + 90},${x},${y})`} />;
+            return <path key={a} d={`M${x},${y - 5} L${x + 3.2},${y} L${x},${y + 5} L${x - 3.2},${y} Z`} fill="url(#metal-bronze)" className="seg-stud" transform={`rotate(${a + 90},${x},${y})`} />;
           })}
 
           {/* edges */}

@@ -128,8 +128,11 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .segment .seg-body { stroke-width: 1.5; transition: filter .2s; }
 .segment:hover .seg-body { filter: brightness(1.3); }
 .segment .seg-inset { fill: none; stroke: rgba(255, 228, 175, .13); stroke-width: .7; pointer-events: none; }
-.seg-bezel { fill: none; stroke-width: 1.3; opacity: .8; pointer-events: none; }
-.seg-stud { stroke: rgba(0, 0, 0, .5); stroke-width: .5; pointer-events: none; }
+.segment .seg-sunk { fill: none; stroke: rgba(30, 18, 6, .75); stroke-width: 4; pointer-events: none; }
+.gold-plate { pointer-events: none; }
+.gold-plate-rim { fill: none; stroke-width: 2; pointer-events: none; }
+.gold-plate-inner { fill: none; stroke: rgba(30, 18, 6, .8); stroke-width: 1.4; pointer-events: none; }
+.seg-stud { stroke: rgba(30, 18, 6, .8); stroke-width: .7; pointer-events: none; }
 .seg-label { font-family: var(--serif); font-size: 11.5px; fill: #e8d3a6; letter-spacing: .08em; pointer-events: none; text-transform: uppercase; }
 .edge { stroke: #3d3326; stroke-width: 2; transition: stroke .6s; }
 .edge.lit { stroke: #7fa848; }
