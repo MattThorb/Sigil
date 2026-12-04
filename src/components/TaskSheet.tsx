@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Area, Category, Period, SigilEvent, Task, Tier } from '../types';
 import { CATEGORIES, IMPORTANCE, TIERS } from '../types';
 import {
@@ -26,6 +26,7 @@ export default function TaskSheet({ task, isNew, areas, events, onClose }: Props
   const [tagText, setTagText] = useState(task.tags.join(' '));
   const [newSub, setNewSub] = useState('');
   const [tick, setTick] = useState(0);
+  const swipeStart = useRef<number | null>(null);
   const set = <K extends keyof Task>(k: K, v: Task[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
   // Live values from the database for an existing task (subtasks, status, timer).
@@ -100,19 +101,32 @@ export default function TaskSheet({ task, isNew, areas, events, onClose }: Props
   return (
     <div className="sheet-backdrop" onClick={close}>
       <div className={`sheet task-sheet ${done ? 'is-done' : ''}`} onClick={(e) => e.stopPropagation()} style={tier ? { ['--tier' as string]: tier.color } : undefined}>
-        <div className="sheet-handle" />
-        <div className="sheet-top">
-          <textarea
-            className="title-input"
-            rows={1}
-            value={draft.title}
-            onChange={(e) => set('title', e.target.value)}
-            placeholder="Task name"
-            autoFocus={isNew && !draft.title}
-          />
-          <button className="icon-btn" onClick={close} aria-label="Close">
-            <Icon name="x" size={18} />
-          </button>
+        {/* Sticky header: stays at the top while the form scrolls. Swipe it down to close. */}
+        <div
+          className="sheet-head"
+          onTouchStart={(e) => {
+            swipeStart.current = e.touches[0].clientY;
+          }}
+          onTouchEnd={(e) => {
+            const start = swipeStart.current;
+            swipeStart.current = null;
+            if (start !== null && e.changedTouches[0].clientY - start > 70) close();
+          }}
+        >
+          <div className="sheet-handle" />
+          <div className="sheet-top">
+            <textarea
+              className="title-input"
+              rows={1}
+              value={draft.title}
+              onChange={(e) => set('title', e.target.value)}
+              placeholder="Task name"
+              autoFocus={isNew && !draft.title}
+            />
+            <button className="close-btn" onClick={close} aria-label="Close">
+              <Icon name="x" size={22} />
+            </button>
+          </div>
         </div>
 
         {/* Primary action */}
