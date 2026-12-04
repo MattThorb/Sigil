@@ -364,7 +364,7 @@ function layout(tasks: Task[], areas: Area[], events: SigilEvent[], showAllDone:
     const idx = hubs.filter((h) => h.cat === g.cat).length;
     const hubR = HUB_R + (idx % 2) * 26;
     const [hx, hy] = pol(hubR, mid);
-    const [sx, sy] = pol(GOLD_OUT, mid);
+    const [sx, sy] = pol(GOLD_OUT - 4, mid); // starts just under the gold rim
     const hubRoute: Pt[] = [pol(CENTER_R + 7, mid), [sx, sy], [hx, hy]];
     hubs.push({ id: g.areaId, name: areaName.get(g.areaId) ?? 'General', x: hx, y: hy, angle: mid, cat: g.cat, route: hubRoute });
     const anyDone = [...g.normal, ...g.keys].some((t) => t.status === 'done');
@@ -540,6 +540,22 @@ export default function WebView({ tasks, areas, events, level, name, onOpen, pau
           <Backdrop radius={data.radius} />
           <g ref={contentRef}>
 
+          {/* edges (drawn before the gold plate, so their inner ends tuck under its rim) */}
+          {data.edges.filter((e) => e.lit).map((e, i) => (
+            <line key={'g' + i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className="edge-glow" />
+          ))}
+          {data.edges.map((e, i) => (
+            <line key={i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className={`edge ${e.lit ? 'lit' : ''}`} />
+          ))}
+
+          {/* completion light */}
+          {pulses.map((p) => (
+            <g key={'p' + p.id} className="pulse" style={{ ['--dur' as string]: `${p.dur}s` }}>
+              <path d={p.d} pathLength={1} className="pulse-glow" />
+              <path d={p.d} pathLength={1} className="pulse-core" />
+            </g>
+          ))}
+
           {/* gold plate the segments sit in */}
           <path d={ringPath(GOLD_IN, GOLD_OUT)} fill="url(#gold-plate)" fillRule="evenodd" className="gold-plate" />
           <circle r={GOLD_OUT} className="gold-plate-rim" stroke="url(#metal-gold)" />
@@ -564,27 +580,6 @@ export default function WebView({ tasks, areas, events, level, name, onOpen, pau
               </g>
             );
           })}
-          {/* rivets in the gaps between segments */}
-          {[-90, 0, 90, 180].map((a) => {
-            const [x, y] = pol((SEG_IN + SEG_OUT) / 2, a);
-            return <path key={a} d={`M${x},${y - 5} L${x + 3.2},${y} L${x},${y + 5} L${x - 3.2},${y} Z`} fill="url(#metal-bronze)" className="seg-stud" transform={`rotate(${a + 90},${x},${y})`} />;
-          })}
-
-          {/* edges */}
-          {data.edges.filter((e) => e.lit).map((e, i) => (
-            <line key={'g' + i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className="edge-glow" />
-          ))}
-          {data.edges.map((e, i) => (
-            <line key={i} x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} className={`edge ${e.lit ? 'lit' : ''}`} />
-          ))}
-
-          {/* completion light */}
-          {pulses.map((p) => (
-            <g key={'p' + p.id} className="pulse" style={{ ['--dur' as string]: `${p.dur}s` }}>
-              <path d={p.d} pathLength={1} className="pulse-glow" />
-              <path d={p.d} pathLength={1} className="pulse-core" />
-            </g>
-          ))}
 
           {/* area hubs */}
           {data.hubs.map((h) => {

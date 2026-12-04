@@ -132,7 +132,6 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .gold-plate { pointer-events: none; }
 .gold-plate-rim { fill: none; stroke-width: 2; pointer-events: none; }
 .gold-plate-inner { fill: none; stroke: rgba(30, 18, 6, .8); stroke-width: 1.4; pointer-events: none; }
-.seg-stud { stroke: rgba(30, 18, 6, .8); stroke-width: .7; pointer-events: none; }
 .seg-label { font-family: var(--serif); font-size: 11.5px; fill: #e8d3a6; letter-spacing: .08em; pointer-events: none; text-transform: uppercase; }
 .edge { stroke: #3d3326; stroke-width: 2; transition: stroke .6s; }
 .edge.lit { stroke: #7fa848; }
