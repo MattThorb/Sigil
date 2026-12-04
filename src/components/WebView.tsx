@@ -61,6 +61,59 @@ function arcPath(r: number, a0: number, a1: number, reverse: boolean): string {
   return `M${sx},${sy} A${r},${r} 0 0 ${reverse ? 0 : 1} ${ex},${ey}`;
 }
 
+/** A ring that looks cut into the background: dark groove with a faint lit lower edge. */
+function Engraved({ r }: { r: number }) {
+  return (
+    <>
+      <circle r={r} className="eng-lo" />
+      <circle r={r} className="eng-hi" transform="translate(0,0.9)" />
+    </>
+  );
+}
+
+/** Evenly spaced tick marks around a circle, drawn as one dashed stroke. */
+function Ticks({ r, count, major }: { r: number; count: number; major?: boolean }) {
+  const c = 2 * Math.PI * r;
+  const mark = major ? 1.4 : 0.8;
+  return <circle r={r} className={`ticks ${major ? 'major' : ''}`} strokeDasharray={`${mark} ${c / count - mark}`} />;
+}
+
+/** The engraved star-chart behind the tree. Pans and zooms with it. */
+function Backdrop({ radius }: { radius: number }) {
+  const rim = radius - 40;
+  const bezel = radius + 18;
+  return (
+    <g className="backdrop" aria-hidden="true">
+      <defs>
+        <radialGradient id="bg-glow">
+          <stop offset="0" stopColor="#c9a35a" stopOpacity="0.13" />
+          <stop offset="0.3" stopColor="#c9a35a" stopOpacity="0.05" />
+          <stop offset="1" stopColor="#c9a35a" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle r={bezel + 12} fill="url(#bg-glow)" />
+
+      {/* quadrant dividers */}
+      {[-90, 0, 90, 180].map((a) => {
+        const [x1, y1] = pol(SEG_OUT + 10, a);
+        const [x2, y2] = pol(bezel - 8, a);
+        return <line key={a} x1={x1} y1={y1} x2={x2} y2={y2} className="divider" />;
+      })}
+
+      {/* rings the tree is built on */}
+      <Engraved r={HUB_R} />
+      <Engraved r={TASK_R0} />
+      <Engraved r={rim} />
+
+      {/* outer dial */}
+      <Engraved r={bezel - 8} />
+      <Ticks r={bezel} count={144} />
+      <Ticks r={bezel} count={24} major />
+      <Engraved r={bezel + 8} />
+    </g>
+  );
+}
+
 interface NodeT { task: Task; x: number; y: number; angle: number; ring: number; progress: number | null; attention: string | null }
 interface HubT { id: string; name: string; x: number; y: number; angle: number; cat: Category }
 interface EdgeT { x1: number; y1: number; x2: number; y2: number; lit: boolean }
@@ -238,10 +291,7 @@ export default function WebView({ tasks, areas, events, level, name, onOpen }: P
     <div className="web-wrap">
       <svg ref={svgRef} className={`web ${labels ? 'show-labels' : ''}`}>
         <g ref={gRef}>
-          {/* faint guide rings */}
-          {[HUB_R, TASK_R0, data.radius - 40].map((r) => (
-            <circle key={r} r={r} className="guide" />
-          ))}
+          <Backdrop radius={data.radius} />
 
           {/* category segments */}
           {CATEGORIES.map((c) => {
