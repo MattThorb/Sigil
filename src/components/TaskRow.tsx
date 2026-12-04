@@ -3,7 +3,7 @@ import type { Area, SigilEvent, Task } from '../types';
 import { CATEGORIES, TIERS } from '../types';
 import { completeTask, checkIn, uncompleteTask } from '../db';
 import { computeXp, formatCost, formatMinutes, needsAttention, progressOf, recentCompletions, recurringStatus } from '../xp';
-import { Icon } from './Icon';
+import { Icon, areaIconKey } from './Icon';
 
 interface Props {
   task: Task;
@@ -40,9 +40,10 @@ export default function TaskRow({ task, areas, events, onOpen, showCategory }: P
     }, 550);
   };
 
+  const areaIcon = area ? areaIconKey(area.name) : null;
   const meta = [
-    showCategory && task.category ? CATEGORIES.find((c) => c.id === task.category)?.short : null,
     area?.name,
+    showCategory && task.category ? CATEGORIES.find((c) => c.id === task.category)?.short : null,
     task.tags.map((t) => '#' + t).join(' '),
     formatMinutes(task.estMinutes),
     formatCost(task.cost),
@@ -52,12 +53,12 @@ export default function TaskRow({ task, areas, events, onOpen, showCategory }: P
 
   return (
     <div
-      className={`row ${done ? 'done' : ''} ${glow ? 'glow' : ''} ${tier ? 'ks' : ''}`}
+      className={`row ${done ? 'done' : ''} ${glow ? 'glow' : ''} ${tier ? 'ks' : ''} ${attention && !done ? 'attn' : ''}`}
       style={tier ? { ['--tier' as string]: tier.color } : undefined}
       onClick={() => onOpen(task.id)}
     >
       <button className={`check ${rec ? 'recur' : ''}`} onClick={onCheck} aria-label={done ? 'Mark not done' : 'Complete'}>
-        {done ? <Icon name="check" size={16} /> : rec ? <span>{rec.count}/{rec.target}</span> : tier ? <Icon name="diamond" size={14} /> : null}
+        {done ? <Icon name="check" size={15} /> : rec ? <span>{rec.count}/{rec.target}</span> : tier ? <span className="ks-gem" /> : null}
       </button>
       <div className="row-main">
         <div className="row-title">
@@ -65,7 +66,12 @@ export default function TaskRow({ task, areas, events, onOpen, showCategory }: P
           {tier && <span className="tier-pill">{tier.label}</span>}
           {attention && !done && <span className="attn-pill">{attention}</span>}
         </div>
-        {!!meta.length && <div className="row-meta">{meta.join(' · ')}</div>}
+        {!!meta.length && (
+          <div className="row-meta">
+            {areaIcon && <Icon name={areaIcon} size={15} />}
+            {meta.join(' · ')}
+          </div>
+        )}
         {rec && <div className="row-meta">{rec.streak > 0 ? `Streak ${rec.streak} ${task.recurrence!.period}${rec.streak > 1 ? 's' : ''}` : `${task.recurrence!.target} per ${task.recurrence!.period}`}</div>}
         {progress !== null && !done && (
           <div className="progress"><span style={{ width: `${progress * 100}%` }} /></div>

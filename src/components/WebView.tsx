@@ -131,6 +131,13 @@ function mix(a: string, b: string, t: number): string {
 
 const DONE_GREEN = '#8fd14f';
 
+/** Faint eight-point star engraved behind your name: two overlapping squares. */
+const SIGIL_STAR = (() => {
+  const sq = (rot: number) =>
+    'M' + [0, 90, 180, 270].map((a) => pol(31, a + rot).map((v) => v.toFixed(2)).join(',')).join(' L') + ' Z';
+  return `${sq(0)} ${sq(45)}`;
+})();
+
 /** Shared gradients for the metal rims, gems and glows. */
 function Metals() {
   const tiers = [...TIERS.map((t) => ({ id: t.id, c: t.color })), { id: 'done', c: DONE_GREEN }];
@@ -172,6 +179,18 @@ function Metals() {
         <stop offset="0.5" stopColor="#8fd14f" stopOpacity="0.1" />
         <stop offset="1" stopColor="#8fd14f" stopOpacity="0" />
       </radialGradient>
+      <radialGradient id="centre-face" cx="0.45" cy="0.4">
+        <stop offset="0" stopColor="#2b2116" />
+        <stop offset="0.7" stopColor="#15100b" />
+        <stop offset="1" stopColor="#0a0806" />
+      </radialGradient>
+      {CATEGORIES.map((c) => (
+        <radialGradient key={c.id} id={`seg-${c.id}`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={SEG_OUT}>
+          <stop offset={SEG_IN / SEG_OUT} stopColor={mix(SEG_COLOR[c.id], '#000000', 0.5)} />
+          <stop offset="0.85" stopColor={SEG_COLOR[c.id]} />
+          <stop offset="1" stopColor={mix(SEG_COLOR[c.id], '#ffffff', 0.12)} />
+        </radialGradient>
+      ))}
       <radialGradient id="hub-glow">
         <stop offset="0" stopColor="#c9a35a" stopOpacity="0.24" />
         <stop offset="0.5" stopColor="#c9a35a" stopOpacity="0.06" />
@@ -512,7 +531,8 @@ export default function WebView({ tasks, areas, events, level, name, onOpen, pau
             const pathId = `seg-label-${c.id}`;
             return (
               <g key={c.id} className="segment" onClick={() => focusQuadrant(c.id)}>
-                <path d={annulus(SEG_IN, SEG_OUT, a0 + 2.5, a1 - 2.5)} fill={SEG_COLOR[c.id]} />
+                <path d={annulus(SEG_IN, SEG_OUT, a0 + 2.5, a1 - 2.5)} fill={`url(#seg-${c.id})`} stroke="url(#metal-gold)" className="seg-body" />
+                <path d={annulus(SEG_IN + 3, SEG_OUT - 3, a0 + 4.4, a1 - 4.4)} className="seg-inset" />
                 <path id={pathId} d={arcPath((SEG_IN + SEG_OUT) / 2 + (bottom ? 5 : -5), a0 + 4, a1 - 4, bottom)} fill="none" stroke="none" />
                 <text className="seg-label">
                   <textPath href={`#${pathId}`} startOffset="50%" textAnchor="middle">
@@ -521,6 +541,12 @@ export default function WebView({ tasks, areas, events, level, name, onOpen, pau
                 </text>
               </g>
             );
+          })}
+          {/* gold ring around the segments, with studs in the gaps */}
+          <circle r={SEG_OUT + 5} className="seg-bezel" stroke="url(#metal-gold)" />
+          {[-90, 0, 90, 180].map((a) => {
+            const [x, y] = pol((SEG_IN + SEG_OUT) / 2, a);
+            return <path key={a} d={`M${x},${y - 5} L${x + 3.2},${y} L${x},${y + 5} L${x - 3.2},${y} Z`} fill="url(#metal-gold)" className="seg-stud" transform={`rotate(${a + 90},${x},${y})`} />;
           })}
 
           {/* edges */}
@@ -632,8 +658,14 @@ export default function WebView({ tasks, areas, events, level, name, onOpen, pau
           {/* centre */}
           <g className="centre" onClick={() => fit()}>
             <circle r={CENTER_R + 7} className="xp-track" />
-            <circle r={CENTER_R + 7} className="xp-ring" strokeDasharray={`${ringC * level.pct} ${ringC}`} transform="rotate(-90)" />
-            <circle r={CENTER_R} className="centre-body" />
+            {level.pct > 0 && (
+              <circle r={CENTER_R + 7} className="xp-ring" strokeDasharray={`${ringC * level.pct} ${ringC}`} transform="rotate(-90)" />
+            )}
+            <circle r={CENTER_R} fill="url(#centre-face)" />
+            <path d={SIGIL_STAR} className="centre-sigil" />
+            <circle r={CENTER_R - 5} className="centre-hair" />
+            <Ticks r={CENTER_R - 5} count={48} />
+            <circle r={CENTER_R} className="centre-rim" stroke="url(#metal-gold)" />
             <text y={-4} className="centre-name">{name}</text>
             <text y={16} className="centre-lv">Lv {level.level}</text>
           </g>

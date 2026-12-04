@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Area, Category, SigilEvent, Task } from '../types';
-import { CATEGORIES } from '../types';
+import type { Area, Category, SigilEvent, Task } from '../types';import { CATEGORIES } from '../types';
 import { needsAttention } from '../xp';
 import TaskRow from './TaskRow';
 import { Icon } from './Icon';
@@ -42,7 +41,20 @@ export default function ListView({ tasks, areas, events, onOpen }: Props) {
       });
   }, [tasks, filter, areaId, q, showDone, areaName]);
 
-  const attentionCount = tasks.filter((t) => needsAttention(t)).length;
+  // Split the sorted list into sections. The sort already orders them this way.
+  const sections = useMemo(() => {
+    const groupOf = (t: Task) =>
+      t.status === 'done' ? 'Done' : t.keystone ? 'Keystones' : needsAttention(t) ? 'Needs a look' : 'To do';
+    const out: { title: string; items: Task[] }[] = [];
+    for (const t of list) {
+      const g = groupOf(t);
+      const last = out[out.length - 1];
+      if (last && last.title === g) last.items.push(t);
+      else out.push({ title: g, items: [t] });
+    }
+    return out;
+  }, [list]);
+
   const totalCost = list.filter((t) => t.status !== 'done' && t.cost).reduce((s, t) => s + (t.cost ?? 0), 0);
 
   return (
@@ -74,18 +86,25 @@ export default function ListView({ tasks, areas, events, onOpen }: Props) {
           <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Show done
         </label>
       </div>
-      {attentionCount > 0 && filter === 'all' && !q && (
-        <div className="attention-note">{attentionCount} task{attentionCount > 1 ? 's' : ''} need{attentionCount === 1 ? 's' : ''} a look. They're at the top.</div>
-      )}
       {totalCost > 0 && (filter === 'need_buy' || filter === 'want_buy') && (
         <div className="attention-note subtle">Total outstanding: £{totalCost.toFixed(2).replace(/\.00$/, '')}</div>
       )}
-      <div className="rows">
-        {list.map((t) => (
-          <TaskRow key={t.id} task={t} areas={areas} events={events} onOpen={onOpen} showCategory={filter === 'all' || filter === 'keystones'} />
-        ))}
-        {!list.length && <div className="empty">{q ? 'No matches.' : 'Nothing here. Tap + to add a task.'}</div>}
-      </div>
+      {sections.map((s) => (
+        <section key={s.title} className={`list-section ${s.title === 'Needs a look' ? 'attn' : ''}`}>
+          {sections.length > 1 && (
+            <h2 className="list-head">
+              <span>{s.title}</span>
+              <em>{s.items.length}</em>
+            </h2>
+          )}
+          <div className="rows">
+            {s.items.map((t) => (
+              <TaskRow key={t.id} task={t} areas={areas} events={events} onOpen={onOpen} showCategory={filter === 'all' || filter === 'keystones'} />
+            ))}
+          </div>
+        </section>
+      ))}
+      {!list.length && <div className="empty">{q ? 'No matches.' : 'Nothing here. Tap + to add a task.'}</div>}
     </div>
   );
 }
