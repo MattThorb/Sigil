@@ -565,6 +565,10 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .nbar.info > span { background: var(--faint); }
 
 .advice { display: grid; gap: 6px; margin-top: 12px; }
+.claude-note { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius); border: 1px solid #3c5a22; background: linear-gradient(180deg, #18210f, #141a0d); }
+.claude-note .cn-head { display: flex; align-items: center; gap: 6px; font: 600 12px var(--serif); letter-spacing: .06em; text-transform: uppercase; color: var(--green); margin-bottom: 4px; }
+.claude-note .cn-head span { font: 400 11.5px system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.claude-note p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--text); }
 .advice-item { font-size: 13px; padding: 8px 12px; border-radius: 10px; line-height: 1.4; }
 .advice-item.a-attn { color: #e8b46a; background: #2a1e0f; border: 1px solid #4a3417; }
 .advice-item.a-tip { color: var(--muted); background: var(--panel); border: 1px solid var(--line); }

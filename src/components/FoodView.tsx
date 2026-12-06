@@ -105,7 +105,10 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
       </div>
 
       {mode === 'week' ? (
+        <>
+        <ClaudeNote />
         <FoodWeek week={week} targets={targets} profile={profile} today={today} selected={sel} onSelect={setSel} onPickDay={(d) => { setDate(d); setMode('day'); }} />
+        </>
       ) : (<>
       <div className="food-summary">
         <NutrientWheel spokes={daySpokes} kcal={day.totals.kcal ?? 0} kcalTarget={targets.kcal} selected={sel} onSelect={setSel} />
@@ -144,6 +147,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
         )}
       </div>
 
+      <ClaudeNote />
       {indexError && <div className="attention-note">Food list unavailable ({indexError}). Totals will appear once it loads.</div>}
 
       {advice.length > 0 && (
@@ -207,6 +211,22 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
   );
 }
 
+
+/** The weekly note from the last /food-review run (setting 'claudeNote'), shown for 8 days. */
+function ClaudeNote() {
+  const note = useLiveQuery(async () => {
+    const s = await db.settings.get('claudeNote');
+    return s && !s.deleted ? (s.value as { at: number; text: string }) : null;
+  }, []);
+  if (!note?.text || Date.now() - note.at > 8 * 86400000) return null;
+  const when = new Date(note.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  return (
+    <div className="claude-note">
+      <div className="cn-head"><Icon name="sparkle" size={14} /> Claude's notes <span>· {when}</span></div>
+      {note.text.split(/\n+/).map((line, i) => <p key={i}>{line.replace(/^[-•]\s*/, '')}</p>)}
+    </div>
+  );
+}
 
 function MealCard({ meal, index, onOpen }: { meal: Meal; index: FoodIndex | null; onOpen: () => void }) {
   const total = sumItems(meal.items, index);

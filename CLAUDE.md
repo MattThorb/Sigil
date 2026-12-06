@@ -132,7 +132,7 @@ XP = (2 + min(est, 240)/10) × importance × (1 + waiting + combo + streak) + pu
 - **Usual meals** (presets) are the `savedMeals` setting: `[{id, name, slot, text, items}]`. Save one from the meal sheet ("Save as a usual meal"). They show as one-tap "+ name" buttons under their slot on the Food tab, and can be deleted in Diet settings. Keep preset items free of `per100` for catalogue foods, so label updates carry through.
 - **Daily vitamin:** the tick box on the Food view saves a meal with slot `supplement` (food id from `dietProfile.supplementId`, default `boots-az`). It adds vitamins and minerals only, and isn't counted as a meal. Supplement values are stored per 100 g as 100 × one tablet, with 1 tablet = 1 g.
 - **Editing a record in D1 by hand** (as Claude did for the first breakfast): `UPDATE meta SET v = v + 1 WHERE k = 'rev';` then update the record with `rev = (SELECT v FROM meta WHERE k = 'rev')` and `updated_at`/`data.updatedAt` set to now, so devices pull it and last-write-wins accepts it.
-- **Claude review (planned, Phase 3):** a `/food-review` skill will pull unreviewed meals from D1, refine the items and write a `review` note. Clear `review` when the items change.
+- **Claude review (`/food-review`):** the project skill in `.claude/skills/food-review/SKILL.md` reviews every meal with `review: null`, fixes it automatically (Matt's choice), adds a note, and writes a weekly note (setting `claudeNote`, shown as the "Claude's notes" card on the Food tab for 8 days). All D1 access goes through `node scripts/food-tool.mjs` (pull, pending, show, search, food, parse, analyse, push). Its working files go in `.food-review/` (git-ignored). The app clears `review` when a meal's items change, so edited meals come back for review. Needs `npx wrangler login` once on each PC.
 - **Alcohol:** track units and suggest water; never penalise.
 - **No XP for food.** Matt wants XP kept for tasks only (decided 6 Dec 2026).
 - **Tags are worked out from names** (`src/food/tags.ts`). Match whole words: "chocolate" contains "cola" and "steak" contains "tea", which once made them count as drinks.
@@ -155,7 +155,7 @@ To change the database schema, add a new numbered file such as `migrations/0002_
 - iOS: inputs must stay at 16px or larger (or Safari zooms in), and grid columns need `minmax(0,1fr)` so date inputs don't overflow. Respect `env(safe-area-inset-*)`.
 
 ## Roadmap
-- **Diet tracker:** Phases 1 (foundation) and 2 (wheel, week view, Stats) are done. Next: Phase 3 the `/food-review` Claude skill, Phase 4 optional Open Food Facts search.
+- **Diet tracker:** Phases 1–3 are done (foundation; wheel, week view and Stats; the `/food-review` skill). Next, optionally: Phase 4, Open Food Facts search or barcode scanning.
 - **Phase 2:** rewards shop with real-life rewards as placeholders, spending points (not XP); deeper stats.
 - **Phase 3:** push reminders on iPhone. Needs a separate Cloudflare Worker on a cron schedule (Pages can't run timed jobs), plus Web Push.
 - **Ideas mentioned:** photos on Keystone completion (would need R2 storage).
