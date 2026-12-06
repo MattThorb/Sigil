@@ -52,6 +52,8 @@ export interface DaySummary {
   unmatched: number;
   estimates: number;
   mealCount: number;
+  /** The daily supplement was ticked */
+  supplementTaken: boolean;
 }
 
 function servings(item: MealItem, food: Food | undefined): number {
@@ -72,9 +74,19 @@ export function summarizeDay(date: string, meals: Meal[], index: FoodIndex | nul
   let unmatched = 0;
   let estimates = 0;
   let mealCount = 0;
+  let supplementTaken = false;
 
   for (const m of meals) {
     if (m.deleted || m.date !== date) continue;
+    if (m.slot === 'supplement') {
+      // Counts towards vitamins and minerals only: not a meal, not a logged day.
+      for (const it of m.items) {
+        const per = itemPer100(it, index);
+        if (per) addNutrients(totals, per, it.grams);
+      }
+      supplementTaken = m.items.length > 0;
+      continue;
+    }
     let gluten = false;
     let food = false;
     for (const it of m.items) {
@@ -105,7 +117,7 @@ export function summarizeDay(date: string, meals: Meal[], index: FoodIndex | nul
   const fiveADay = Math.floor((fv + Math.min(1, juice / 150) + Math.min(1, pulse / 80)) * 2) / 2;
   const alcoholUnits = (totals.alcohol ?? 0) / GRAMS_PER_UNIT;
   const fluidTargetMl = FLUID_TARGET_ML + alcoholDrinks * WATER_PER_DRINK_ML + (alcoholDrinks >= 3 ? WATER_BEFORE_BED_ML : 0);
-  return { date, totals, fluidsMl, waterMl, fluidTargetMl, alcoholUnits, alcoholDrinks, fiveADay, glutenMeals, lactoseItems, unmatched, estimates, mealCount };
+  return { date, totals, fluidsMl, waterMl, fluidTargetMl, alcoholUnits, alcoholDrinks, fiveADay, glutenMeals, lactoseItems, unmatched, estimates, mealCount, supplementTaken };
 }
 
 // ---------- dates ----------
@@ -268,7 +280,13 @@ export function adviceForDay(day: DaySummary, week: WeekSummary, profile: DietPr
   }
 
   const month = new Date().getMonth();
-  if (month >= 9 || month <= 2) out.push({ id: 'vitd', kind: 'tip', text: 'October to March: the NHS advises a 10 µg vitamin D supplement every day.' });
+  if (month >= 9 || month <= 2) {
+    // How much vitamin D your daily tablet gives (per100 is 100 × one tablet).
+    const supp = profile.supplementId ? index?.byId.get(profile.supplementId) : undefined;
+    const suppD = (supp?.per100.vitD ?? 0) / 100;
+    if (!supp) out.push({ id: 'vitd', kind: 'tip', text: 'October to March: the NHS advises a 10 µg vitamin D supplement every day.' });
+    else if (suppD < 10) out.push({ id: 'vitd', kind: 'tip', text: `October to March: the NHS advises 10 µg of vitamin D a day. Your ${supp.name} gives about ${suppD} µg, so an extra vitamin D tablet is worth considering.` });
+  }
 
   if (logged && progress >= 0.75 && (day.totals.prot ?? 0) >= t.prot && (day.totals.fibre ?? 0) >= t.fibre) {
     out.push({ id: 'good', kind: 'good', text: 'Protein and fibre both hit today. Nice work.' });

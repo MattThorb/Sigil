@@ -457,6 +457,15 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .water-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
 .water-row .btn svg { color: #7fb7d9; }
 
+/* daily vitamin tick: a socket that glows green once taken */
+.supp-row { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a3022; background: rgba(0, 0, 0, .2); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .3s, background .3s; }
+.supp-row .supp-name { flex: 1; min-width: 0; font-size: 14px; }
+.supp-row small { color: #8b7d66; font-size: 12px; }
+.supp-box { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid #6b5a3e; color: #10180a; transition: background .3s, border-color .3s, box-shadow .3s; }
+.supp-row.on { border-color: var(--green-deep); background: rgba(44, 74, 23, .25); }
+.supp-row.on .supp-box { background: var(--green); border-color: var(--green); box-shadow: 0 0 10px rgba(143, 209, 79, .6); }
+.supp-row.on small { color: var(--green); }
+
 /* progress bars for nutrients: green when a target is hit, amber as a limit gets close */
 .nbar { display: block; height: 5px; border-radius: 3px; background: #2a231a; overflow: hidden; }
 .nbar.big { height: 8px; }

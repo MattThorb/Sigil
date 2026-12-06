@@ -69,6 +69,7 @@ export const DEFAULT_PROFILE: DietProfile = {
   cerealMilkMl: 75,
   drinkMilkMl: 30,
   workLunchDays: [0, 1, 2],
+  supplementId: 'boots-az',
 };
 
 /** Resting energy (Mifflin-St Jeor) × activity, adjusted for the goal. */

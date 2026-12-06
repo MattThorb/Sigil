@@ -95,8 +95,11 @@ export const CATALOGUE: CatalogueEntry[] = [
   c('weetabix', 'Breakfast cereal, wheat biscuits, Weetabix type, fortified', ['weetabix', 'wheat biscuit'], { biscuit: 19 }),
   c('bran-flakes', 'Breakfast cereal, bran flakes, fortified', ['bran flakes'], { bowl: 40 }),
   c('rice-krispies', 'Breakfast cereal, rice, toasted/crisp, fortified', ['rice krispies', 'rice pops', 'crispy rice cereal'], { bowl: 30 }),
-  c('choco-pops', 'Breakfast cereal, rice, chocolate flavoured, fortified', ['choco pops', 'coco pops', 'chocolate rice pops', 'chocolate cereal', 'choco krispies', 'coco krispies'], { bowl: 30 }),
-  c('gf-choco-pops', 'Breakfast cereal, rice, chocolate flavoured, fortified', ['gluten free choco pops', 'gf choco pops', 'gluten free coco pops', 'gf coco pops', 'gluten free chocolate rice pops'], { bowl: 30 }, 'bowl', { addTags: TAG.glutenFree }),
+  c('choco-pops', 'Breakfast cereal, rice, chocolate flavoured, fortified', ['coco pops', 'chocolate rice pops', 'chocolate cereal', 'choco krispies', 'coco krispies'], { bowl: 30 }),
+  // M&S Made Without gluten free Choco Pops: values from the pack (per 100 g). Matt's usual, so plain "choco pops" means this.
+  own('gf-choco-pops', 'M&S gluten free Choco Pops', { kcal: 390, fat: 3.1, sat: 1.2, carb: 79.9, sugar: 19.0, fibre: 4.6, prot: 8.3, salt: 0.35 },
+    ['choco pops', 'gluten free choco pops', 'gf choco pops', 'gluten free coco pops', 'gf coco pops', 'gluten free chocolate rice pops', 'made without choco pops'],
+    { bowl: 30, g: 1 }, 'bowl', { src: 'label', group: 'AI', addTags: TAG.glutenFree }),
   c('muesli', 'Muesli, Swiss style, unfortified', ['muesli'], { bowl: 50 }),
   c('granola', 'Breakfast cereal, crunchy/crispy muesli type cereal, with nuts, unfortified', ['granola', 'crunchy nut'], { bowl: 45 }),
   c('yogurt-soya', 'Yogurt, soya, non-dairy alternative to yogurt, fruit, fortified', ['soya yogurt', 'soy yogurt', 'alpro yogurt', 'dairy free yogurt'], { pot: 125, tbsp: 30 }),
@@ -158,6 +161,12 @@ export const CATALOGUE: CatalogueEntry[] = [
   c('tuna', 'Tuna, canned in brine, drained', ['tuna', 'tin of tuna', 'canned tuna'], { can: 112, portion: 60 }, 'portion'),
   c('fish-batter', 'Cod, in batter, fried, takeaway', ['battered cod', 'cod in batter', 'battered fish'], { portion: 200 }),
   c('prawns', 'Prawns, king, purchased cooked', ['prawns', 'king prawns'], { portion: 80 }),
+  // Boots A-Z multivitamin. Stored "per 100 g" as 100 × one tablet, with 1 tablet = 1 g, so grams = tablets.
+  // Typical 100% NRV amounts (the pack's table wasn't readable yet): check against the label and correct.
+  own('boots-az', 'Boots A-Z multivitamin', {
+    kcal: 0, vitA: 80000, vitD: 500, vitC: 8000, folate: 20000, b12: 250,
+    iron: 1400, zinc: 1000, iodine: 15000, selenium: 5500, calcium: 12000, magnesium: 10000,
+  }, ['boots a-z', 'boots a to z', 'a-z multivitamin', 'multivitamin', 'multivit', 'vitamin tablet', 'vitamins'], { tablet: 1 }, 'tablet', { src: 'estimate' }),
   own('protein-shake', 'Protein shake (whey, made with water)', { kcal: 380, prot: 75, carb: 8, sugar: 6, fibre: 0, fat: 6, sat: 3.5, salt: 0.5, calcium: 450, lactose: 5 },
     ['protein shake', 'whey', 'protein powder', 'scoop of protein', 'protein'], { scoop: 30 }, 'scoop'),
   own('protein-bar', 'Protein bar', { kcal: 370, prot: 33, carb: 35, sugar: 5, fibre: 10, fat: 13, sat: 6, salt: 0.5 },

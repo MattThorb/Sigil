@@ -96,6 +96,8 @@ export default function DietSettings({ profile, onClose }: Props) {
             <Num label="Milk in tea/coffee (ml)" value={p.drinkMilkMl} onChange={(v) => set('drinkMilkMl', num(v, p.drinkMilkMl))} />
           </div>
 
+          <Toggle label="Daily multivitamin tick (Boots A-Z)" on={!!p.supplementId} set={(v) => set('supplementId', v ? 'boots-az' : '')} />
+
           <h3 className="section">Catered lunch days</h3>
           <div className="chips wrap">
             {DAYS.map((d, i) => (

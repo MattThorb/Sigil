@@ -58,6 +58,15 @@ export default function FoodView({ date, setDate, index, indexError, profile, on
     else await saveMeal({ ...waterMeal, items, text: items.map((i) => i.text).join(', ') });
   };
 
+  // Daily vitamin tick: a 'supplement' meal record for the day (soft-deleted when unticked).
+  const suppMeal = todays.find((m) => m.slot === 'supplement');
+  const suppFood = profile.supplementId ? index?.byId.get(profile.supplementId) : undefined;
+  const toggleSupp = async () => {
+    if (suppMeal) return deleteMeal(suppMeal.id);
+    const item: MealItem = { id: uid(), text: '1 tablet', foodId: profile.supplementId, name: suppFood?.name ?? 'Daily vitamin', grams: 1 };
+    await saveMeal(blankMeal({ date, slot: 'supplement', text: '1 tablet', items: [item] }));
+  };
+
   const newMeal = (slot: MealSlot) => onOpenMeal(blankMeal({ date, slot }), true);
 
   return (
@@ -98,6 +107,13 @@ export default function FoodView({ date, setDate, index, indexError, profile, on
             <button className="icon-btn" aria-label="Undo last water" onClick={undoWater}><Icon name="undo" size={16} /></button>
           )}
         </div>
+        {profile.supplementId && (
+          <button className={`supp-row ${suppMeal ? 'on' : ''}`} onClick={toggleSupp} aria-pressed={!!suppMeal}>
+            <span className="supp-box">{suppMeal && <Icon name="check" size={14} />}</span>
+            <span className="supp-name">{suppFood?.name ?? 'Daily vitamin'}</span>
+            <small>{suppMeal ? 'Taken' : 'Tap when taken'}</small>
+          </button>
+        )}
       </div>
 
       {indexError && <div className="attention-note">Food list unavailable ({indexError}). Totals will appear once it loads.</div>}

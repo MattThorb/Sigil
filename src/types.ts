@@ -60,7 +60,8 @@ export interface Setting { id: string; value: unknown; updatedAt: number; delete
 /** Nutrient amounts. Keys and units are defined in src/food/nutrients.ts. */
 export type Nutrients = Partial<Record<string, number>>;
 
-export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'drinks';
+/** 'supplement' is the daily vitamin tick: not shown as a meal section. */
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'drinks' | 'supplement';
 
 export interface MealItem {
   id: string;
@@ -145,6 +146,8 @@ export interface DietProfile {
   drinkMilkMl: number;
   /** Days with catered lunches at work (0 = Monday) */
   workLunchDays: number[];
+  /** Daily supplement to tick off (a food id, e.g. 'boots-az'), or '' for none */
+  supplementId: string;
 }
 
 export interface SavedMeal { id: string; name: string; slot: MealSlot; text: string; items: MealItem[] }
