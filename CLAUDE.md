@@ -110,6 +110,7 @@ XP = (2 + min(est, 240)/10) × importance × (1 + waiting + combo + streak) + pu
 - `CaptureSheet`: quick capture with shortcuts.
 - `TaskSheet`: full editor with a sticky header and close button, swipe-down to close, history, timer, subtasks.
 - `FoodView`: the diet tracker (see below), with a Day/Week switch. Day: `NutrientWheel` (12 segments from `src/food/wheel.ts`, each filling towards its daily target, green with a dot when hit; kcal in the centre ring), tap a segment for details. Week (`FoodWeek`): wheel of the average logged day, a Mon–Sun strip of mini wheels, and "on track / low on most days". `StatsView` has a Food section (`FoodStats`): streaks, a 4-week targets calendar, average day, and alcohol units per week. The bottom nav is Web, List, +, Food, Stats; + opens the meal sheet when on the Food tab, otherwise quick capture.
+- `NutrientGuide`: the ⓘ in the top-right of the Day and Week wheel cards (or "More about …" under a tapped segment) opens a sheet listing every nutrient with its amount, a status ("Target hit", "Under limit", "Quite high" above the NHS daily safe level) and, when tapped, what it does, too little, too much and sources. The text lives in `src/food/guide.ts`.
 - `MealSheet`, `FoodPicker`, `CustomFoodSheet`, `DietSettings`: log a meal, pick a food, add a food from a packet label, edit the diet profile.
 - `StatsView`: level, metrics, 16-week heatmap, Keystones by tier, spend, area editor, CSV export, sync status.
 

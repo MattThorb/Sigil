@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fmtSpoke, type Spoke } from '../food/wheel';
+import { Icon } from './Icon';
 
 interface Props {
   spokes: Spoke[];
@@ -138,7 +139,7 @@ export default function NutrientWheel({ spokes, kcal, kcalTarget, mini, empty, s
 }
 
 /** The line under a wheel: details of the tapped segment, or how many targets are hit. */
-export function WheelCaption({ spokes, selected, prefix }: { spokes: Spoke[]; selected: string | null; prefix?: string }) {
+export function WheelCaption({ spokes, selected, prefix, onInfo }: { spokes: Spoke[]; selected: string | null; prefix?: string; onInfo?: () => void }) {
   const s = selected ? spokes.find((x) => x.key === selected) : undefined;
   if (!s) {
     const hit = spokes.filter((x) => x.pct >= 1).length;
@@ -153,6 +154,16 @@ export function WheelCaption({ spokes, selected, prefix }: { spokes: Spoke[]; se
     <div className="wheel-caption sel">
       <b>{s.label}</b> {fmtSpoke(s)} of {fmtSpoke(s, s.target)}{unit} · {Math.round(s.pct * 100)}%{s.pct >= 1 ? ' ✓' : ''}
       {s.pct < 1 && s.hint && <div className="wc-hint">{s.hint}</div>}
+      {onInfo && <button className="wc-more" onClick={onInfo}>More about {/^Vitamin/.test(s.label) ? s.label : s.label.toLowerCase()} ›</button>}
     </div>
+  );
+}
+
+/** The small ⓘ in the top-right corner of a wheel card: opens the nutrient guide. */
+export function GuideButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="icon-btn guide-btn" onClick={onClick} aria-label="Nutrient guide: what each one does" title="Nutrient guide">
+      <Icon name="info" size={20} />
+    </button>
   );
 }

@@ -13,7 +13,8 @@ import { SLOTS } from '../food/presets';
 import DietSettings from './DietSettings';
 import CustomFoodSheet from './CustomFoodSheet';
 import { Icon } from './Icon';
-import NutrientWheel, { WheelCaption } from './NutrientWheel';
+import NutrientWheel, { GuideButton, WheelCaption } from './NutrientWheel';
+import NutrientGuide from './NutrientGuide';
 import { Bar, NutrientTable } from './NutrientBits';
 import FoodWeek from './FoodWeek';
 
@@ -36,6 +37,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
   const [addingFood, setAddingFood] = useState(false);
   const [mode, setMode] = useState<'day' | 'week'>('day');
   const [sel, setSel] = useState<string | null>(null);
+  const [guide, setGuide] = useState(false);
   const start = weekStart(date);
   const end = addDays(start, 6);
   const meals = useLiveQuery(
@@ -114,8 +116,9 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
         </>
       ) : (<>
       <div className="food-summary">
+        <GuideButton onClick={() => setGuide(true)} />
         <NutrientWheel spokes={daySpokes} kcal={day.totals.kcal ?? 0} kcalTarget={targets.kcal} selected={sel} onSelect={setSel} />
-        <WheelCaption spokes={daySpokes} selected={sel} />
+        <WheelCaption spokes={daySpokes} selected={sel} onInfo={() => setGuide(true)} />
         <div className="macro-grid">
           {(['carb', 'fat', 'sugar', 'salt'] as const).map((k) => (
             <div key={k} className="macro">
@@ -203,6 +206,17 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
       </div>
       <p className="hint credit">Food data: McCance and Widdowson's CoFID 2021, Open Government Licence. Barcode data: Open Food Facts, Open Database Licence.</p>
 
+      {guide && mode === 'day' && (
+        <NutrientGuide
+          subtitle={friendlyDate(date)}
+          spokes={daySpokes}
+          totals={day.totals}
+          targets={targets}
+          alcoholLine={`${Math.round(day.alcoholUnits * 10) / 10} units · ${Math.round(week.units * 10) / 10} of ${WEEKLY_UNITS} this week`}
+          focus={sel}
+          onClose={() => setGuide(false)}
+        />
+      )}
       {settings && <DietSettings profile={profile} onEditSaved={onEditSaved} onClose={() => setSettings(false)} />}
       {addingFood && <CustomFoodSheet initialName="" onSaved={() => setAddingFood(false)} onClose={() => setAddingFood(false)} />}
     </div>

@@ -722,3 +722,34 @@ html.kb-open .scanner { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- nutrient guide (the ⓘ on the wheel card) ---------- */
+.food-summary { position: relative; }
+.guide-btn { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; z-index: 1; color: var(--gold-soft); }
+.guide-btn:hover, .guide-btn:focus-visible { color: var(--gold); }
+.wc-more { display: inline-block; margin-top: 4px; font-size: 12.5px; color: var(--gold); padding: 4px 6px; }
+.ng-sub { font: 400 12.5px/1.3 system-ui, sans-serif; color: var(--muted); letter-spacing: 0; margin-top: 3px; }
+.ng-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); margin: 12px 0 2px; line-height: 1.4; }
+.ng-intro .tips-more { flex: none; margin: 0; padding: 0 0 0 4px; }
+.ng-group-title { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin: 18px 0 4px; }
+.ng-item { border-bottom: 1px solid var(--line); scroll-margin-top: 90px; }
+.ng-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; grid-template-areas: 'label pill chev' 'amount amount amount' 'bar bar bar'; align-items: center; gap: 3px 8px; width: 100%; padding: 10px 0; text-align: left; color: var(--text); }
+.ng-label { grid-area: label; font-size: 14.5px; font-weight: 600; min-width: 0; }
+.ng-amount { grid-area: amount; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ng-row > svg { grid-area: chev; color: var(--faint); transition: transform .2s; }
+.ng-item.open .ng-row > svg { transform: rotate(180deg); }
+.ng-row .nbar { grid-area: bar; height: 4px; margin-top: 3px; }
+.ng-pill { grid-area: pill; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); white-space: nowrap; }
+.ng-pill.hit { color: var(--green); border-color: #3d5a22; background: rgba(143, 209, 79, .08); }
+.ng-pill.near { color: var(--gold); border-color: var(--gold-soft); }
+.ng-pill.over { color: #e8b46a; border-color: #5a3e18; background: #2a1d0c; }
+.ng-pill.ok { color: #a9b98f; border-color: #3b4430; }
+.ng-body { padding: 0 0 14px; font-size: 13.5px; line-height: 1.5; color: #d8cdb8; display: grid; gap: 8px; animation: fade .2s ease; }
+.ng-does { margin: 0; color: var(--text); }
+.ng-side, .ng-sources, .ng-warn { padding: 8px 10px; border-radius: 9px; background: var(--bg2); border: 1px solid var(--line); }
+.ng-side b, .ng-sources b { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
+.ng-side.low b { color: #a9c7e0; }
+.ng-side.high b { color: #e8b46a; }
+.ng-sources b { color: var(--gold); }
+.ng-warn { border-color: #5a3e18; background: #221809; color: #ecd2a4; font-size: 13px; }
+.ng-foot { margin-top: 18px; line-height: 1.5; }

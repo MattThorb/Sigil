@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { DietProfile } from '../types';
 import { friendlyDate, type WeekSummary } from '../food/analysis';
 import { FLUID_TARGET_ML, WEEKLY_UNITS } from '../food/nutrients';
 import { averageWheel, dayWheel, hitCount, spokesFor } from '../food/wheel';
-import NutrientWheel, { WheelCaption } from './NutrientWheel';
+import NutrientWheel, { GuideButton, WheelCaption } from './NutrientWheel';
+import NutrientGuide from './NutrientGuide';
 import { NutrientTable } from './NutrientBits';
 
 interface Props {
@@ -20,6 +21,7 @@ const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /** The week at a glance: the average day as a wheel, each day as a small wheel, and what's consistently low. */
 export default function FoodWeek({ week, targets, profile, today, selected, onSelect, onPickDay }: Props) {
+  const [guide, setGuide] = useState(false);
   const avg = useMemo(() => averageWheel(week.days), [week]);
   const avgSpokes = useMemo(
     () => spokesFor(avg ?? { totals: {}, fiveADay: 0, fluidsMl: 0, fluidTargetMl: FLUID_TARGET_ML }, targets),
@@ -48,6 +50,7 @@ export default function FoodWeek({ week, targets, profile, today, selected, onSe
   return (
     <>
       <div className="food-summary week-card">
+        <GuideButton onClick={() => setGuide(true)} />
         <NutrientWheel
           spokes={avgSpokes}
           kcal={avg?.totals.kcal ?? 0}
@@ -57,7 +60,7 @@ export default function FoodWeek({ week, targets, profile, today, selected, onSe
           empty={!avg}
           centreSub="kcal a day, average"
         />
-        <WheelCaption spokes={avgSpokes} selected={selected} prefix={n ? `Average of ${n} logged day${n > 1 ? 's' : ''}` : 'Nothing logged yet'} />
+        <WheelCaption spokes={avgSpokes} selected={selected} prefix={n ? `Average of ${n} logged day${n > 1 ? 's' : ''}` : 'Nothing logged yet'} onInfo={() => setGuide(true)} />
 
         <div className="week-strip">
           {week.days.map((d, i) => {
@@ -120,6 +123,18 @@ export default function FoodWeek({ week, targets, profile, today, selected, onSe
       </div>
 
       <NutrientTable totals={avg?.totals ?? {}} targets={targets} title="All nutrients (daily average)" />
+
+      {guide && (
+        <NutrientGuide
+          subtitle={n ? `Average logged day · ${n} day${n > 1 ? 's' : ''} this week` : 'Nothing logged this week yet'}
+          spokes={avgSpokes}
+          totals={avg?.totals ?? {}}
+          targets={targets}
+          alcoholLine={`${Math.round(week.units * 10) / 10} of ${WEEKLY_UNITS} units this week`}
+          focus={selected}
+          onClose={() => setGuide(false)}
+        />
+      )}
     </>
   );
 }
