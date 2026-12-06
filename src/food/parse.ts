@@ -80,6 +80,12 @@ function readAmount(text: string, knownUnits: Set<string>): Amount {
         s = s.slice(word[0].length);
       }
     }
+    // "whole pack of", "the entire pouch", "all of the pack": 1 of that unit. Only before a unit word, so "whole milk" is untouched.
+    const whole = s.match(/^(?:the\s+)?(?:whole|entire|all(?:\s+of)?(?:\s+the)?)\s+(\S+)/);
+    if (whole && knownUnits.has(UNIT_ALIASES[whole[1]] ?? whole[1])) {
+      explicit = true;
+      s = s.slice(whole[0].length - whole[1].length);
+    }
     const sz = s.match(/^(extra large|small|medium|regular|large|big|huge)\s+/);
     if (sz) {
       sizeWord = sz[1];

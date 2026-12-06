@@ -66,6 +66,10 @@ export const CATALOGUE: CatalogueEntry[] = [
     kcal: 42, fat: 1.9, sat: 0.3, carb: 2.6, sugar: 2.5, fibre: 0.6, prot: 3.03, salt: 0.09,
     vitD: 0.75, b12: 0.38, calcium: 120, iodine: 22.5, lactose: 0,
   }, ['soya milk', 'soy milk', 'milk', 'alpro', 'alpro soya', 'plant milk', 'soya'], { serving: 100, splash: 30, glass: 200, ml: 1 }, 'serving', { src: 'label', liquid: true, addTags: TAG.drink }),
+  // Cow's milk, for when it's actually dairy ("milk" on its own means your usual milk, above).
+  c('milk-whole', 'Milk, whole, pasteurised, average', ['whole milk', 'full fat milk', 'cows milk', 'dairy milk'], { glass: 200, splash: 30, ml: 1 }, 'glass', { liquid: true, addTags: TAG.drink }),
+  c('milk-semi', 'Milk, semi-skimmed, pasteurised, average', ['semi skimmed milk', 'semi skimmed', 'semi'], { glass: 200, splash: 30, ml: 1 }, 'glass', { liquid: true, addTags: TAG.drink }),
+  c('milk-skimmed', 'Milk, skimmed, pasteurised, average', ['skimmed milk', 'skim milk'], { glass: 200, splash: 30, ml: 1 }, 'glass', { liquid: true, addTags: TAG.drink }),
 
   // ---------- water ----------
   own('water', 'Water', { kcal: 0 }, ['water', 'glass of water', 'tap water', 'still water', 'sparkling water', 'fizzy water'], { glass: 250, bottle: 500, ml: 1 }, 'glass', { liquid: true, addTags: TAG.drink }),
@@ -183,6 +187,23 @@ export const CATALOGUE: CatalogueEntry[] = [
     ['gluten free pasta', 'gf pasta', 'gluten-free pasta', 'gf spaghetti', 'gf penne'], { portion: 220, bowl: 300 }, 'portion', { addTags: TAG.glutenFree }),
   c('noodles', 'Noodles, egg, medium, dried, boiled in unsalted water', ['noodles', 'egg noodles'], { portion: 200 }),
   c('rice-noodles', 'Noodles, rice, fine, dried, boiled in unsalted water', ['rice noodles', 'vermicelli'], { portion: 200 }),
+
+  // M&S "Meal in minutes" stir fry range (each pack serves 2). Front-of-pack values where readable, the rest estimated.
+  c('ms-beef-strips', 'Beef, rump steak, raw, lean', ['beef strips', 'stir fry beef', 'beef stir fry strips', 'british beef strips'], { serving: 125, pack: 250 }, 'serving', { name: 'M&S British beef stir fry strips' }),
+  own('ms-rice-noodles', 'M&S fine rice noodles', { kcal: 118, fat: 1.1, sat: 0.2, carb: 25, sugar: 0.2, fibre: 0.8, prot: 2, salt: 0.03 },
+    ['fine rice noodles', 'stir fry rice noodles', 'stir fry noodles'], { serving: 150, pack: 300 }, 'serving', { src: 'estimate', group: 'AD', addTags: TAG.glutenFree }),
+  own('ms-rainbow-veg', 'M&S rainbow stir fry vegetables', { kcal: 31, fat: 0.4, sat: 0.1, carb: 4.5, sugar: 3.0, fibre: 2.8, prot: 2.2, salt: 0.09, vitC: 40, folate: 40, potassium: 250, vitA: 300 },
+    ['rainbow vegetables', 'rainbow veg', 'stir fry vegetables', 'stir fry veg', 'stir fry veg pack'], { serving: 150, pack: 300 }, 'serving', { src: 'estimate', group: 'DG' }),
+  // Teriyaki usually contains soy sauce made with wheat, so it counts as gluten.
+  own('ms-teriyaki', 'M&S teriyaki stir fry sauce', { kcal: 167, fat: 3.7, sat: 0.5, carb: 33, sugar: 28, fibre: 0.3, prot: 1.5, salt: 2.5 },
+    ['teriyaki sauce', 'teriyaki', 'stir fry teriyaki', 'teriyaki stir fry sauce'], { serving: 60, pack: 120, pouch: 120 }, 'serving', { src: 'estimate', group: 'WC', addTags: TAG.gluten }),
+  combo('ms-beef-stir-fry', 'Beef teriyaki stir fry', ['beef stir fry', 'beef teriyaki stir fry', 'teriyaki beef stir fry', 'beef noodle stir fry', 'teriyaki beef noodles'], [
+    { id: 'ms-beef-strips', units: 1, unit: 'serving' },
+    { id: 'ms-rice-noodles', units: 1, unit: 'serving' },
+    { id: 'ms-rainbow-veg', units: 1, unit: 'serving' },
+    { id: 'ms-teriyaki', units: 1, unit: 'serving' },
+    { id: 'olive-oil', units: 1, unit: 'tsp' },
+  ]),
   c('couscous', 'Couscous, plain, cooked', ['couscous', 'cous cous'], { portion: 150 }),
   own('quinoa', 'Quinoa (cooked)', { kcal: 120, prot: 4.4, carb: 21.3, sugar: 0.9, fibre: 2.8, fat: 1.9, sat: 0.2, salt: 0.02, iron: 1.5, magnesium: 64, potassium: 172, zinc: 1.1, folate: 42 },
     ['quinoa'], { portion: 150 }, 'portion', { addTags: TAG.glutenFree }),
