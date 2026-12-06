@@ -1,9 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
-import type { CustomFood, DietProfile, SavedMeal } from '../types';
+import type { CustomFood, DietProfile, Meal, SavedMeal } from '../types';
 import { DEFAULT_PROFILE } from './nutrients';
 import { buildIndex, type FoodIndex } from './foods';
+import { buildMemory, EMPTY_MEMORY, type FoodMemory } from './memory';
+import { addDays, todayStr } from './analysis';
+
+/** What you had last time you typed each thing, from the last 6 months of meals. */
+export function useFoodMemory(index: FoodIndex | null, profile: DietProfile): FoodMemory {
+  const from = addDays(todayStr(), -183);
+  const meals = useLiveQuery(() => db.meals.where('date').aboveOrEqual(from).toArray(), [from], [] as Meal[]);
+  return useMemo(() => (index ? buildMemory(meals, index, profile) : EMPTY_MEMORY), [meals, index, profile]);
+}
 
 /** Your diet profile (settings record 'dietProfile'), filled in with defaults for anything missing. */
 export function useDietProfile(): DietProfile {

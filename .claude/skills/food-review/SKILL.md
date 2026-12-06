@@ -42,6 +42,7 @@ Everything goes through `node scripts/food-tool.mjs` (run from the repo root). I
 - `expectUpdatedAt` is the `updatedAt` from `pending`/`show`. Don't change it.
 - `data` is the **whole** meal, not just the changes. Keep `id`, `date`, `createdAt`, `text`, `note` and `workLunch` as they were. The tool sets `updatedAt` and `review.at`.
 - Each item is `{ "id", "text", "foodId", "name", "grams" }`, plus optionally `"per100"` (inline values) and `"estimate": true`. Keep existing item ids; for a new item, use a new UUID (for example from `node -e "console.log(crypto.randomUUID())"`).
+- **Your fixes teach the app.** The next time Matt types the same words, the app gives the food and amount the meal ended up with. So keep each item's `text` as the words Matt typed for that item ("gf choco pops", not the whole meal line), and only put several items under one `text` for a combo (like "beef stir fry"). `parse` shows what the app would give now; "as last time" means it came from an earlier meal.
 - `grams` is grams for food and ml for drinks. A food's units (from `food <id>`) give sizes, for example `slice: 33`.
 - A `foodId` must exist in the food list, **or** the item needs `per100` values. The push refuses anything else.
 - Never delete a meal and never move it to another date. Changing the slot is fine if it's clearly wrong (for example "3 pints" logged as breakfast at a weekend).

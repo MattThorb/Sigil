@@ -243,7 +243,8 @@ export interface SearchHit { food: Food; score: number; exact: boolean; allMatch
 
 const DAIRY_WORDS = /\b(dairy|cow|semi|skimmed|whole milk|lactose)\b/;
 
-export function searchFoods(index: FoodIndex, query: string, opts: { limit?: number; profile?: DietProfile; prefix?: boolean } = {}): SearchHit[] {
+/** boost: how often you've had each food (from your meals). Foods you eat rank higher, among similar matches. */
+export function searchFoods(index: FoodIndex, query: string, opts: { limit?: number; profile?: DietProfile; prefix?: boolean; boost?: Map<string, number> } = {}): SearchHit[] {
   const limit = opts.limit ?? 8;
   const norm = normPhrase(query);
   if (!norm) return [];
@@ -280,6 +281,9 @@ export function searchFoods(index: FoodIndex, query: string, opts: { limit?: num
     else if (f.aliasNorm.some((a) => a.startsWith(norm))) score += 6;
     if (!raw && f.tags & TAG.raw) score -= 6;
     if (avoidLactose && f.tags & TAG.lactose) score -= 3;
+    const used = opts.boost?.get(f.id);
+    // Only when every word matched: "chicken wrap" mustn't surface eggs ("Eggs, chicken, ...") just because you eat them.
+    if (used && matched === q.length) score += Math.min(12, 5 + 2 * Math.log2(used));
     hits.push({ food: f, score, exact: f === exactFood, allMatched: matched === q.length });
   }
   if (exactFood && !hits.some((h) => h.food === exactFood)) hits.push({ food: exactFood, score: 999, exact: true, allMatched: true });

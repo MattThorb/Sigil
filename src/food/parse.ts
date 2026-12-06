@@ -6,6 +6,7 @@ import type { DietProfile, MealItem } from '../types';
 import { uid } from '../db';
 import { normPhrase, searchFoods, singular, type Food, type FoodIndex } from './foods';
 import { TAG } from './tags';
+import type { FoodMemory } from './memory';
 
 const NUMBER_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -37,11 +38,28 @@ export interface ParsedItem extends MealItem {
   confidence: 'exact' | 'good' | 'weak' | 'none';
   /** Other likely foods, for a quick swap */
   alternatives: Food[];
+  /** Food or amount taken from what you had last time you typed this */
+  remembered?: boolean;
 }
 
-interface Amount { qty: number; unit?: string; size?: number; sizeWord?: string; explicit: boolean; rest: string }
+export interface Amount { qty: number; unit?: string; size?: number; sizeWord?: string; explicit: boolean; rest: string }
 
-function readAmount(text: string, knownUnits: Set<string>): Amount {
+export const METRIC_UNITS = new Set(['g', 'kg', 'ml', 'l', 'cl', 'oz']);
+
+/** "bowl|", "|large", "|": the unit part of what was typed. null for grams/ml, which need no memory. */
+export function unitKeyOf(unit: string | undefined, sizeWord: string | undefined): string | null {
+  if (unit && METRIC_UNITS.has(unit)) return null;
+  return `${unit ?? ''}|${sizeWord ?? ''}`;
+}
+
+/** The words that name the food, normalised ("a pint" → "pint"). */
+export function phraseOf(rest: string, unit: string | undefined): string {
+  if (rest) return normPhrase(rest);
+  if (unit) return normPhrase(unit === 'bottle' || unit === 'flask' ? 'water' : unit);
+  return '';
+}
+
+export function readAmount(text: string, knownUnits: Set<string>): Amount {
   let s = ` ${text.toLowerCase().replace(/½/g, ' 0.5 ').replace(/¼/g, ' 0.25 ').replace(/¾/g, ' 0.75 ')} `.replace(/\s+/g, ' ');
   let qty = 1;
   let explicit = false;
@@ -57,6 +75,9 @@ function readAmount(text: string, knownUnits: Set<string>): Amount {
     s = s.replace(times[0], ' ');
   }
   s = s.trim();
+  // "choco pops 50g", "orange juice 250 ml": an amount at the end reads the same as one at the start.
+  const trailing = s.match(/^(.*\D)\s(\d+(?:\.\d+)?)\s?(g|grams?|kg|ml|l|litres?|cl|oz)$/);
+  if (trailing) s = `${trailing[2]}${trailing[3]} ${trailing[1]}`;
 
   // "200g", "1.5l", "330 ml"
   const metric = s.match(/^(\d+(?:\.\d+)?)\s?(g|grams?|gr|kg|ml|l|litres?|cl|oz)\b\s*(?:of\s+)?/);
@@ -132,14 +153,42 @@ function confidenceOf(hit: { exact: boolean; allMatched: boolean } | undefined):
 
 const RANK = { exact: 3, good: 2, weak: 1, none: 0 } as const;
 
-function parseOne(text: string, index: FoodIndex, profile: DietProfile, knownUnits: Set<string>, prev?: ParsedItem): ParsedItem[] {
+/** Grams for an amount typed in g/ml/kg etc., with no food needed. */
+function metricGrams(amt: Amount): number {
+  return Math.round(amt.qty * (GENERIC_UNITS[amt.unit ?? 'g'] ?? 1));
+}
+
+function parseOne(text: string, index: FoodIndex, profile: DietProfile, knownUnits: Set<string>, prev: ParsedItem | undefined, memory: FoodMemory | undefined): ParsedItem[] {
   const amt = readAmount(text, knownUnits);
   let phrase = amt.rest;
   // "a pint", "2 shots", "a flask": the unit is the food
   if (!phrase && amt.unit) {
     phrase = amt.unit === 'bottle' || amt.unit === 'flask' ? 'water' : amt.unit;
   }
-  const hits = phrase ? searchFoods(index, phrase, { limit: 6, profile }) : [];
+  const hits = phrase ? searchFoods(index, phrase, { limit: 6, profile, boost: memory?.uses }) : [];
+  const unitKey = unitKeyOf(amt.unit, amt.sizeWord);
+
+  // You've typed these words before: use what the meal ended up with (your fix, or Claude's).
+  const mem = memory?.phrases.get(phraseOf(amt.rest, amt.unit));
+  if (mem) {
+    const per1s = unitKey !== null ? mem.units.get(unitKey) : undefined;
+    const usable = mem.items.every((m) => (m.foodId && index.byId.has(m.foodId)) || m.per100);
+    if (usable && (mem.items.length === 1 || per1s)) {
+      const alternatives = hits.map((h) => h.food).filter((f) => f.id !== mem.items[0].foodId).slice(0, 5);
+      const out = mem.items.map((m, i): ParsedItem => {
+        const food = m.foodId ? index.byId.get(m.foodId) : undefined;
+        let grams: number;
+        if (per1s) grams = Math.round(per1s[i] * amt.qty);
+        else if (unitKey === null) grams = metricGrams(amt);
+        else if (food) grams = memoryAmount(food, amt, unitKey, memory) ?? gramsFor(food, amt.qty, amt.unit, amt.size, amt.sizeWord);
+        else grams = Math.round(m.per1 * amt.qty);
+        return { id: uid(), text: text.trim(), foodId: m.foodId, name: m.name, grams, ...(m.per100 && !food ? { per100: m.per100 } : {}), confidence: 'exact', alternatives, remembered: true };
+      });
+      if (out.length === 1 && out[0].foodId) out[0].grams = contextGrams(out[0].foodId, out[0].grams, amt, index, profile, prev);
+      return out;
+    }
+  }
+
   const best = hits[0];
   const conf = confidenceOf(best);
   if (!best || conf === 'none') {
@@ -161,19 +210,8 @@ function parseOne(text: string, index: FoodIndex, profile: DietProfile, knownUni
     const words = new Set(phrase.toLowerCase().split(/\s+/).map(singular));
     unit = Object.keys(food.units).find((u) => words.has(singular(u)));
   }
-  let grams = gramsFor(food, amt.qty, unit, amt.size, amt.sizeWord);
-  // Milk on cereal or in a hot drink: use your usual small amounts unless you typed one.
-  const isMilk = food.id === profile.milkFoodId || /\bmilk\b/.test(food.name.toLowerCase());
-  // A cereal that wasn't recognised ("some new granola") still counts as cereal for the milk.
-  const cerealish = (p: ParsedItem) => /cereal|pops|flakes|krispies|granola|muesli|cheerios|shreddies|clusters|crunch|loops|puffs|bran/i.test(p.text);
-  if (isMilk && !amt.unit && !amt.explicit && prev && !prev.foodId && cerealish(prev)) grams = profile.cerealMilkMl;
-  if (isMilk && !amt.unit && !amt.explicit && prev?.foodId) {
-    if (CEREAL_IDS.has(prev.foodId) || index.byId.get(prev.foodId)?.group === 'AI' || cerealish(prev)) grams = profile.cerealMilkMl;
-    else if (HOT_DRINK_IDS.has(prev.foodId)) grams = profile.drinkMilkMl;
-    else if (prev.foodId === 'protein-shake') grams = 250;
-  }
-  // Mixer after a spirit ("vodka and coke"): a mixer-sized pour, not a whole can.
-  if (prev?.foodId === 'spirit' && food.liquid && food.id !== 'spirit' && !amt.unit && !amt.explicit && !(food.tags & TAG.alcohol)) grams = 150;
+  const learned = memoryAmount(food, amt, unitKey, memory);
+  const grams = contextGrams(food.id, learned ?? gramsFor(food, amt.qty, unit, amt.size, amt.sizeWord), amt, index, profile, prev);
   return [{
     id: uid(),
     text: text.trim(),
@@ -183,7 +221,35 @@ function parseOne(text: string, index: FoodIndex, profile: DietProfile, knownUni
     grams,
     confidence: conf,
     alternatives: hits.slice(1, 6).map((h) => h.food),
+    ...(learned !== undefined ? { remembered: true } : {}),
   }];
+}
+
+/** Your usual amount of this food for the unit you typed ("bowl" of Choco Pops = 40 g), if you've had it before. */
+function memoryAmount(food: Food, amt: Amount, unitKey: string | null, memory: FoodMemory | undefined): number | undefined {
+  if (unitKey === null || !memory) return undefined;
+  const per1 = memory.amounts.get(`${food.id}|${unitKey}`);
+  return per1 === undefined ? undefined : Math.round(per1 * amt.qty);
+}
+
+/** Milk and mixers depend on what came before them. These rules win over remembered amounts. */
+function contextGrams(foodId: string, grams: number, amt: Amount, index: FoodIndex, profile: DietProfile, prev?: ParsedItem): number {
+  if (amt.unit || amt.explicit) return grams;
+  const food = index.byId.get(foodId);
+  if (!food) return grams;
+  // Milk on cereal or in a hot drink: use your usual small amounts unless you typed one.
+  const isMilk = food.id === profile.milkFoodId || /\bmilk\b/.test(food.name.toLowerCase());
+  // A cereal that wasn't recognised ("some new granola") still counts as cereal for the milk.
+  const cerealish = (p: ParsedItem) => /cereal|pops|flakes|krispies|granola|muesli|cheerios|shreddies|clusters|crunch|loops|puffs|bran/i.test(p.text);
+  if (isMilk && prev && !prev.foodId && cerealish(prev)) return profile.cerealMilkMl;
+  if (isMilk && prev?.foodId) {
+    if (CEREAL_IDS.has(prev.foodId) || index.byId.get(prev.foodId)?.group === 'AI' || cerealish(prev)) return profile.cerealMilkMl;
+    if (HOT_DRINK_IDS.has(prev.foodId)) return profile.drinkMilkMl;
+    if (prev.foodId === 'protein-shake') return 250;
+  }
+  // Mixer after a spirit ("vodka and coke"): a mixer-sized pour, not a whole can.
+  if (prev?.foodId === 'spirit' && food.liquid && food.id !== 'spirit' && !(food.tags & TAG.alcohol)) return 150;
+  return grams;
 }
 
 function cap(s: string) {
@@ -194,20 +260,32 @@ function avgRank(items: ParsedItem[]) {
   return items.reduce((s, i) => s + RANK[i.confidence], 0) / Math.max(1, items.length);
 }
 
-/** Parse a whole meal description. */
-export function parseMeal(text: string, index: FoodIndex, profile: DietProfile): ParsedItem[] {
-  // Containers and measures are units. A food's own noun ("egg", "avocado", "banana") is not: it stays part of
-  // the food name, so "avocado on toast" isn't read as "1 avocado-sized portion of toast".
-  const knownUnits = new Set<string>([...Object.keys(GENERIC_UNITS), 'flask', 'hydro flask', 'double', 'single', 'half', 'large', 'small', 'regular']);
-  for (const f of index.foods) {
-    if (f.source === 'cofid') continue;
-    for (const u of Object.keys(f.units)) if (!index.aliasMap.has(normPhrase(u))) knownUnits.add(u);
+const unitsCache = new WeakMap<FoodIndex, Set<string>>();
+
+/** Words read as units. Containers and measures are units. A food's own noun ("egg", "avocado", "banana") is not:
+ * it stays part of the food name, so "avocado on toast" isn't read as "1 avocado-sized portion of toast". */
+export function knownUnitsFor(index: FoodIndex): Set<string> {
+  let known = unitsCache.get(index);
+  if (!known) {
+    known = new Set<string>([...Object.keys(GENERIC_UNITS), 'flask', 'hydro flask', 'double', 'single', 'half', 'large', 'small', 'regular']);
+    for (const f of index.foods) {
+      if (f.source === 'cofid') continue;
+      for (const u of Object.keys(f.units)) if (!index.aliasMap.has(normPhrase(u))) known.add(u);
+    }
+    unitsCache.set(index, known);
   }
+  return known;
+}
+
+/** Parse a whole meal description. With a memory, words you've typed before give what you had last time. */
+export function parseMeal(text: string, index: FoodIndex, profile: DietProfile, memory?: FoodMemory): ParsedItem[] {
+  const knownUnits = knownUnitsFor(index);
+  const one = (t: string, prev: ParsedItem | undefined) => parseOne(t, index, profile, knownUnits, prev, memory);
 
   const out: ParsedItem[] = [];
   const parts = text.split(/[,;\n+]|\s(?:then|plus)\s/i).map((p) => p.trim()).filter(Boolean);
   for (const part of parts) {
-    const whole = parseOne(part, index, profile, knownUnits, out[out.length - 1]);
+    const whole = one(part, out[out.length - 1]);
     const connectors = /\s(?:and|with|on|&|n)\s/i;
     if (whole[0].confidence === 'exact') {
       out.push(...whole);
@@ -219,8 +297,8 @@ export function parseMeal(text: string, index: FoodIndex, profile: DietProfile):
       let split: ParsedItem[] | null = null;
       if (whole[0].confidence !== 'good' && words.length >= 2 && words.length <= 6) {
         for (let i = 1; i < words.length && !split; i++) {
-          const a = parseOne(words.slice(0, i).join(' '), index, profile, knownUnits, out[out.length - 1]);
-          const b = parseOne(words.slice(i).join(' '), index, profile, knownUnits, a[a.length - 1]);
+          const a = one(words.slice(0, i).join(' '), out[out.length - 1]);
+          const b = one(words.slice(i).join(' '), a[a.length - 1]);
           if ([...a, ...b].every((x) => x.confidence === 'exact')) split = [...a, ...b];
         }
       }
@@ -229,7 +307,7 @@ export function parseMeal(text: string, index: FoodIndex, profile: DietProfile):
     }
     const sub: ParsedItem[] = [];
     for (const piece of part.split(/\s(?:and|with|on|&|n)\s/i).map((p) => p.trim()).filter(Boolean)) {
-      sub.push(...parseOne(piece, index, profile, knownUnits, sub[sub.length - 1] ?? out[out.length - 1]));
+      sub.push(...one(piece, sub[sub.length - 1] ?? out[out.length - 1]));
     }
     const allExact = sub.every((s) => s.confidence === 'exact');
     if (allExact || (whole[0].confidence !== 'good' && avgRank(sub) > avgRank(whole))) out.push(...sub);
@@ -240,17 +318,17 @@ export function parseMeal(text: string, index: FoodIndex, profile: DietProfile):
 
 /** Turn a parsed item into what gets saved. */
 export function toMealItem(p: ParsedItem): MealItem {
-  const { confidence: _c, alternatives: _a, ...item } = p;
+  const { confidence: _c, alternatives: _a, remembered: _r, ...item } = p;
   return item;
 }
 
-/** Suggestions for the word(s) being typed: the text after the last comma. */
-export function autocomplete(text: string, index: FoodIndex, profile: DietProfile, limit = 5): Food[] {
+/** Suggestions for the word(s) being typed: the text after the last comma. Foods you eat often come first. */
+export function autocomplete(text: string, index: FoodIndex, profile: DietProfile, limit = 5, memory?: FoodMemory): Food[] {
   const seg = text.split(/[,;\n+]/).pop() ?? '';
   const piece = seg.split(/\s(?:and|with|on|&)\s/i).pop() ?? '';
   const amt = readAmount(piece, new Set(Object.keys(GENERIC_UNITS)));
   if (amt.rest.length < 2) return [];
-  return searchFoods(index, amt.rest, { limit, profile, prefix: true }).map((h) => h.food);
+  return searchFoods(index, amt.rest, { limit, profile, prefix: true, boost: memory?.uses }).map((h) => h.food);
 }
 
 /** Replace the segment being typed with a chosen food name, keeping the amount. */

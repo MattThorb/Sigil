@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import type { CustomFood, DietProfile, Meal, MealItem, SavedMeal } from '../src/types';
 import { buildIndex, searchFoods, type FoodIndex } from '../src/food/foods';
 import { parseMeal } from '../src/food/parse';
+import { buildMemory } from '../src/food/memory';
 import { DEFAULT_PROFILE, dailyTargets, fmtNutrient } from '../src/food/nutrients';
 import { addDays, adviceForDay, itemNutrients, sumItems, summarizeDay, summarizeWeek, todayStr } from '../src/food/analysis';
 import { dayWheel, spokesFor } from '../src/food/wheel';
@@ -180,11 +181,14 @@ async function food(id: string) {
 }
 
 async function parse(text: string) {
-  const p = loadPulled()?.profile ?? DEFAULT_PROFILE;
+  const pulled = loadPulled();
+  const p = pulled?.profile ?? DEFAULT_PROFILE;
   const idx = await index();
-  for (const it of parseMeal(text, idx, p)) {
+  // Same as the phone: words Matt has typed before give what the meal ended up with last time.
+  const memory = pulled ? buildMemory(pulled.meals.map((m) => m.data), idx, p) : undefined;
+  for (const it of parseMeal(text, idx, p, memory)) {
     const n = itemNutrients(it, idx);
-    console.log(`${it.confidence.padEnd(5)} ${String(it.grams).padStart(5)}  ${it.foodId ?? 'null'} | ${it.name} | ${Math.round(n.kcal ?? 0)} kcal | from "${it.text}"`);
+    console.log(`${it.confidence.padEnd(5)} ${String(it.grams).padStart(5)}  ${it.foodId ?? 'null'} | ${it.name} | ${Math.round(n.kcal ?? 0)} kcal | from "${it.text}"${it.remembered ? ' | as last time' : ''}`);
   }
 }
 

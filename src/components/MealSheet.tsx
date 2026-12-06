@@ -6,6 +6,7 @@ import { applyAutocomplete, autocomplete, gramsFor, parseMeal, toMealItem, type 
 import { itemNutrients, sumItems, dayOfWeek } from '../food/analysis';
 import { tagChips } from '../food/tags';
 import { DRINK_PRESETS, SIZES, SLOTS, platesFor, scalePlate } from '../food/presets';
+import { useFoodMemory } from '../food/useFood';
 import FoodPicker from './FoodPicker';
 import { Icon } from './Icon';
 
@@ -49,6 +50,7 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
   const parsedText = useRef(meal.text);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const swipeStart = useRef<number | null>(null);
+  const memory = useFoodMemory(index, profile);
 
   // Seed edits from the saved meal, so re-parsing keeps them (and Claude's corrections) where the text is unchanged.
   useEffect(() => {
@@ -61,14 +63,16 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
     if (!index || text === parsedText.current) return;
     const t = setTimeout(() => {
       parsedText.current = text;
-      const parsed = parseMeal(text, index, profile);
+      const parsed = parseMeal(text, index, profile, memory);
       const k = keysFor(parsed);
-      setRows(parsed.map((p, i) => (overrides.current[k[i]] ? { ...p, ...overrides.current[k[i]], id: p.id, confidence: 'exact' } : p)));
+      setRows(parsed.map((p, i) => (overrides.current[k[i]] ? { ...p, ...overrides.current[k[i]], id: p.id, confidence: 'exact', remembered: false } : p)));
     }, 180);
     return () => clearTimeout(t);
+    // Re-read when the text changes, not when the memory updates (that would reshuffle rows under your finger).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, index, profile]);
 
-  const suggestions = useMemo(() => (index ? autocomplete(text, index, profile) : []), [text, index, profile]);
+  const suggestions = useMemo(() => (index ? autocomplete(text, index, profile, 5, memory) : []), [text, index, profile, memory]);
   const totals = sumItems(rows, index);
   const isWorkDay = profile.workLunchDays.includes(dayOfWeek(date));
   const plates = platesFor(profile.prefs);
@@ -77,7 +81,7 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
 
   const updateRow = (i: number, patch: Partial<Row>) => {
     setRows((cur) => {
-      const next = cur.map((r, j) => (j === i ? { ...r, ...patch, confidence: patch.foodId !== undefined || patch.per100 ? 'exact' : r.confidence } : r));
+      const next = cur.map((r, j) => (j === i ? { ...r, ...patch, confidence: patch.foodId !== undefined || patch.per100 ? 'exact' : r.confidence, remembered: false } : r));
       const k = keysFor(next);
       overrides.current[k[i]] = toMealItem(next[i]);
       return next;
@@ -323,6 +327,7 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
             profile={profile}
             initialQuery={rows[picker]?.foodId ? '' : rows[picker]?.name ?? ''}
             alternatives={rows[picker]?.alternatives ?? []}
+            memory={memory}
             onPick={(f) => pickFood(picker, f)}
             onClose={() => setPicker(null)}
           />
@@ -350,6 +355,7 @@ function ItemRow({ row, index, onPick, onGrams, onRemove }: { row: Row; index: F
           <>
             <span>{row.name}</span>
             {row.confidence === 'weak' && <em className="fi-check">check</em>}
+            {row.remembered && <em className="fi-mem" title="Same as last time you typed this">as last time</em>}
           </>
         ) : (
           <span className="fi-unmatched">Not recognised: “{row.name}”. Tap to choose</span>

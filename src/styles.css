@@ -623,6 +623,7 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .fi-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; width: 100%; text-align: left; font-weight: 550; }
 .fi-name small { flex-basis: 100%; font-weight: 400; color: var(--faint); font-size: 11.5px; }
 .fi-check { font-style: normal; font-size: 10.5px; font-weight: 600; color: #e8b46a; border: 1px solid #5a3e18; background: #34240e; padding: 0 6px; border-radius: 4px; }
+.fi-mem { font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); padding: 0 6px; border-radius: 4px; white-space: nowrap; }
 .fi-unmatched { color: #e8b46a; font-weight: 500; }
 .fi-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .fi-amt { display: flex; align-items: center; gap: 2px; }
@@ -652,6 +653,7 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .picker-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--line); }
 .picker-item:hover { background: var(--panel2); }
 .pi-name { font-weight: 550; }
+.picker-sec { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 12px 6px 4px; }
 .picker-item small { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .picker-create { width: 100%; }
 .label-table { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); }
