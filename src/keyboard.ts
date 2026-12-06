@@ -48,11 +48,34 @@ function isTyping(el: Element | null): boolean {
   return (el as HTMLElement).isContentEditable;
 }
 
-/** Scroll the focused field into the middle of its sheet (after the sheet has resized). */
+/**
+ * Keep the focused field visible inside its sheet (after the sheet has resized). Only the sheet's own scroll area
+ * moves: scrollIntoView also scrolls the page on iPhone, which pushed the sheet's header up under the status bar.
+ */
 function revealFocused() {
   requestAnimationFrame(() => {
     const el = document.activeElement as HTMLElement | null;
     if (!el || !isTyping(el) || !el.closest('.sheet, .picker')) return;
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const box = scrollParent(el);
+    if (!box) return;
+    const b = box.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    // The sticky header covers the top of the sheet.
+    const head = box.querySelector<HTMLElement>(':scope > .sheet-head');
+    const top = b.top + (head?.offsetHeight ?? 0) + 8;
+    const bottom = b.bottom - 8;
+    if (r.top >= top && r.bottom <= bottom) return;
+    // Out of view: bring it to about a third of the way down the space left.
+    const delta = r.top - (top + Math.max(0, (bottom - top - r.height) / 3));
+    box.scrollBy({ top: delta, behavior: 'smooth' });
   });
+}
+
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+    if (p.classList.contains('sheet') || p.classList.contains('picker')) return null;
+  }
+  return null;
 }
