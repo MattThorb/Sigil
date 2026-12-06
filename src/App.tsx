@@ -28,7 +28,7 @@ export default function App() {
   const events = useLiveQuery(() => db.events.toArray(), [], []);
   const name = useLiveQuery(async () => ((await db.settings.get('displayName'))?.value as string) ?? 'Matt', [], 'Matt');
 
-  const [view, setView] = useState<View>('web');
+  const [view, setView] = useState<View>('food');
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Task | null>(null);
   const [capturing, setCapturing] = useState(false);
@@ -38,13 +38,31 @@ export default function App() {
   // Diet tracker. The food list only loads once you open the Food tab.
   const [foodDate, setFoodDate] = useState(todayStr());
   const [mealSheet, setMealSheet] = useState<{ meal: Meal; isNew: boolean; preset?: SavedMeal } | null>(null);
-  const [foodUsed, setFoodUsed] = useState(false);
+  // Food is the landing screen, so load the food list straight away.
+  const [foodUsed, setFoodUsed] = useState(true);
   const profile = useDietProfile();
   const savedMeals = useSavedMeals();
   const food = useFoodIndex(profile, foodUsed);
   useEffect(() => {
     if (view === 'food' || view === 'stats') setFoodUsed(true);
   }, [view]);
+  // Left open overnight: when the app comes back on a new day and was showing "today", move to the new today.
+  const shownToday = useRef(todayStr());
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = todayStr();
+      if (now === shownToday.current) return;
+      setFoodDate((d) => (d === shownToday.current ? now : d));
+      shownToday.current = now;
+    };
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', onShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('focus', onShow);
+    };
+  }, []);
 
   const xp = useMemo(() => totalXp(events), [events]);
   const lvl = levelFromXp(xp);
@@ -126,7 +144,7 @@ export default function App() {
       </main>
 
       <nav className="bottomnav">
-        <NavBtn icon="web" label="Web" active={view === 'web'} onClick={() => setView('web')} />
+        <NavBtn icon="food" label="Food" active={view === 'food'} onClick={() => setView('food')} />
         <NavBtn icon="list" label="List" active={view === 'list'} onClick={() => setView('list')} />
         <button
           className="add-btn"
@@ -140,7 +158,7 @@ export default function App() {
         >
           <Icon name="plus" size={26} />
         </button>
-        <NavBtn icon="food" label="Food" active={view === 'food'} onClick={() => setView('food')} />
+        <NavBtn icon="web" label="Web" active={view === 'web'} onClick={() => setView('web')} />
         <NavBtn icon="stats" label="Stats" active={view === 'stats'} onClick={() => setView('stats')} />
       </nav>
 
