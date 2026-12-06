@@ -111,6 +111,12 @@ export interface CustomFood {
   liquid: boolean;
   /** Bit flags from FOOD_TAGS in src/food/tags.ts; null = work them out from the name */
   tags: number | null;
+  /** EAN/UPC barcode, when the food came from a scan */
+  barcode?: string;
+  /** Whole pack in g/ml, when known (so "half a pack" works) */
+  pack?: number;
+  /** Where the values came from */
+  source?: 'label' | 'openfoodfacts';
   updatedAt: number;
   deleted: boolean;
   dirty: 0 | 1;

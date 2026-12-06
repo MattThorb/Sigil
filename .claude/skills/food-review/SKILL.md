@@ -81,6 +81,8 @@ Everything goes through `node scripts/food-tool.mjs` (run from the repo root). I
 - **Combos:** if he typed a whole meal as one thing that the app split oddly, rebuild it from sensible parts.
 - **Duplicates:** if the same meal appears twice on the same day with the same text, leave both in place and mention it in the note. Never delete.
 
+- **Scanned foods** (food ids starting `bc-`, from Open Food Facts or a label Matt copied): trust their label values, but check the amount (a scan adds one serving, or 50 g when the pack gives no serving size). Open Food Facts rarely lists vitamins and minerals; you may mention a better-known equivalent in the note, but don't swap the food.
+
 **When nothing needs fixing,** keep the items as they are and still write a note.
 
 **Notes on each meal** (`review.note`):

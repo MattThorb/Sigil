@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DietProfile, Meal, MealItem, MealSlot, SavedMeal } from '../types';
-import { deleteMeal, saveMeal, setSetting, uid } from '../db';
-import type { Food, FoodIndex } from '../food/foods';
+import { deleteMeal, saveFood, saveMeal, setSetting, uid } from '../db';
+import { customToFood, type Food, type FoodIndex } from '../food/foods';
+import { findLocalBarcode, lookupBarcode, productName, productToFood } from '../food/barcode';
+import BarcodeScanner from './BarcodeScanner';
+import CustomFoodSheet from './CustomFoodSheet';
 import { applyAutocomplete, autocomplete, gramsFor, parseMeal, toMealItem, type ParsedItem } from '../food/parse';
 import { itemNutrients, sumItems, dayOfWeek } from '../food/analysis';
 import { tagChips } from '../food/tags';
@@ -46,6 +49,9 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
   const [showLunch, setShowLunch] = useState(false);
   const [size, setSize] = useState<(typeof SIZES)[number]['id']>('regular');
   const [saveAs, setSaveAs] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanMsg, setScanMsg] = useState<{ text: string; busy?: boolean } | null>(null);
+  const [labelScan, setLabelScan] = useState<{ barcode: string; name: string; intro: string } | null>(null);
   const overrides = useRef<Record<string, MealItem>>({});
   const parsedText = useRef(meal.text);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -106,6 +112,56 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
   const appendText = (t: string) => {
     setText((cur) => (cur.trim() ? `${cur.trim().replace(/,$/, '')}, ${t}` : t));
     textRef.current?.focus();
+  };
+
+  /** Add one serving of a food as its own row, and its name to the text so the meal reads right. */
+  const addFood = (food: Food) => {
+    // The full name ("Coca-Cola 330ml Can"): a bare product name like "330ml Can" would read as an amount.
+    const words = food.name.replace(/[,;+\n]/g, ' ').replace(/\s+/g, ' ').trim();
+    // Read the box itself: this runs after a lookup, when `text` from that render may be out of date.
+    const cur = textRef.current?.value ?? text;
+    const nextText = cur.trim() ? `${cur.trim().replace(/,$/, '')}, ${words}` : words;
+    const row: Row = { id: uid(), text: words, foodId: food.id, name: food.name, grams: food.units[food.unit] ?? 100, confidence: 'exact', alternatives: [] };
+    // The food list rebuilds a moment after a new food is saved, so don't re-read the text now: keep this row as is.
+    parsedText.current = nextText;
+    setText(nextText);
+    setRows((cur) => {
+      const next = [...cur, row];
+      overrides.current[keysFor(next)[next.length - 1]] = toMealItem(row);
+      return next;
+    });
+  };
+
+  const onBarcode = async (code: string) => {
+    setScanning(false);
+    setScanMsg({ text: `Looking up ${code}…`, busy: true });
+    const mine = await findLocalBarcode(code);
+    if (mine) {
+      addFood(customToFood(mine));
+      setScanMsg({ text: `Added ${mine.name}. Check the amount.` });
+      return;
+    }
+    const r = await lookupBarcode(code);
+    if ('error' in r) {
+      setScanMsg(null);
+      setLabelScan({ barcode: code, name: '', intro: `${r.error} You can add it from the packet label now, and Sigil will know this barcode next time.` });
+      return;
+    }
+    if (r.found && r.product.hasNutrition) {
+      const food = productToFood(r.product);
+      await saveFood(food);
+      addFood(customToFood(food));
+      setScanMsg({ text: `Added ${food.name} (Open Food Facts). One ${food.servingLabel} is ${food.serving} ${food.liquid ? 'ml' : 'g'}: check the amount.` });
+      return;
+    }
+    setScanMsg(null);
+    setLabelScan({
+      barcode: code,
+      name: r.found ? productName(r.product) : '',
+      intro: r.found
+        ? 'Open Food Facts knows this product but not its nutrition. Copy the label once and Sigil will know it next time.'
+        : 'This barcode isn’t in Open Food Facts yet. Copy the label once and Sigil will know it next time.',
+    });
   };
 
   const applySaved = (s: SavedMeal) => {
@@ -190,8 +246,11 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
               placeholder={slot === 'drinks' ? 'e.g. 3 pints of lager, vodka and lemonade' : 'e.g. 2 eggs, 2 slices gf toast, coffee with soy milk'}
               autoFocus={isNew && !text}
             />
-            {suggestions.length > 0 && (
+            {index && (
               <div className="ac-chips">
+                <button className="chip scan-chip" onClick={() => { setScanMsg(null); setScanning(true); }}>
+                  <Icon name="barcode" size={15} /> Scan
+                </button>
                 {suggestions.map((f) => (
                   <button key={f.id} className="chip" onClick={() => {
                     setText(applyAutocomplete(text, f));
@@ -202,6 +261,7 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
                 ))}
               </div>
             )}
+            {scanMsg && <div className={`hint scan-msg ${scanMsg.busy ? 'busy' : ''}`} role="status">{scanMsg.text}</div>}
             {!index && <div className="hint">{indexError ? `Food list unavailable: ${indexError}` : 'Loading the food list…'}</div>}
           </div>
 
@@ -332,6 +392,21 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
             onClose={() => setPicker(null)}
           />
         )}
+
+        {labelScan && (
+          <CustomFoodSheet
+            initialName={labelScan.name}
+            barcode={labelScan.barcode}
+            intro={labelScan.intro}
+            onSaved={(c) => {
+              setLabelScan(null);
+              addFood(customToFood(c));
+              setScanMsg({ text: `Added ${c.name}. Scanning it again will find it straight away.` });
+            }}
+            onClose={() => setLabelScan(null)}
+          />
+        )}
+        {scanning && <BarcodeScanner onDetected={(code) => void onBarcode(code)} onClose={() => setScanning(false)} />}
       </div>
     </div>
   );

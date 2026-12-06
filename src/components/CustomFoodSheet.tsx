@@ -1,9 +1,19 @@
 import { useState } from 'react';
 import type { CustomFood, Nutrients } from '../types';
 import { saveFood, uid } from '../db';
+import { barcodeFoodId } from '../food/barcode';
 import { Icon } from './Icon';
 
-interface Props { initialName: string; existing?: CustomFood; onSaved: (f: CustomFood) => void; onClose: () => void }
+interface Props {
+  initialName: string;
+  existing?: CustomFood;
+  /** From a scan that Open Food Facts didn't know: saved with the food, so the next scan finds it. */
+  barcode?: string;
+  /** Shown at the top, e.g. why the form opened after a scan */
+  intro?: string;
+  onSaved: (f: CustomFood) => void;
+  onClose: () => void;
+}
 
 /** The "per 100 g" column of a UK nutrition label, in label order. */
 const LABEL_FIELDS: { key: string; label: string; unit: string }[] = [
@@ -27,7 +37,7 @@ const EXTRA_FIELDS: { key: string; label: string; unit: string }[] = [
   { key: 'alcohol', label: 'Alcohol', unit: 'g' },
 ];
 
-export default function CustomFoodSheet({ initialName, existing, onSaved, onClose }: Props) {
+export default function CustomFoodSheet({ initialName, existing, barcode, intro, onSaved, onClose }: Props) {
   const [name, setName] = useState(existing?.name ?? initialName);
   const [liquid, setLiquid] = useState(existing?.liquid ?? false);
   const [serving, setServing] = useState(String(existing?.serving ?? ''));
@@ -46,8 +56,9 @@ export default function CustomFoodSheet({ initialName, existing, onSaved, onClos
       const n = parseFloat(v);
       if (Number.isFinite(n)) per100[k] = n;
     }
+    const code = barcode ?? existing?.barcode;
     const food: CustomFood = {
-      id: existing?.id ?? `custom-${uid()}`,
+      id: existing?.id ?? (code ? barcodeFoodId(code) : `custom-${uid()}`),
       name: name.trim(),
       aliases: existing?.aliases ?? [],
       per100,
@@ -55,6 +66,9 @@ export default function CustomFoodSheet({ initialName, existing, onSaved, onClos
       servingLabel: servingLabel.trim() || 'serving',
       liquid,
       tags: existing?.tags ?? null,
+      ...(code ? { barcode: code } : {}),
+      ...(existing?.pack ? { pack: existing.pack } : {}),
+      source: 'label',
       updatedAt: Date.now(),
       deleted: false,
       dirty: 1,
@@ -78,6 +92,7 @@ export default function CustomFoodSheet({ initialName, existing, onSaved, onClos
         <button className="close-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={22} /></button>
       </div>
       <div className="picker-list form">
+        {intro && <p className="hint scan-intro">{intro}</p>}
         <div className="field">
           <span className="field-label">Name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. M&S chicken and bacon sandwich" />

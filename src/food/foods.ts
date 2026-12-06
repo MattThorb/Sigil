@@ -144,7 +144,7 @@ export function customToFood(c: CustomFood): Food {
     group: '',
     per100: c.per100,
     tags: tags | (c.liquid && !(tags & TAG.alcohol) ? TAG.drink : 0),
-    units: { [c.servingLabel || 'serving']: c.serving, [c.liquid ? 'ml' : 'g']: 1 },
+    units: { ...(c.pack ? { pack: c.pack } : {}), [c.servingLabel || 'serving']: c.serving, [c.liquid ? 'ml' : 'g']: 1 },
     unit: c.servingLabel || 'serving',
     liquid: c.liquid,
     aliases: [c.name, ...c.aliases],

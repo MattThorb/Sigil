@@ -613,6 +613,24 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .ac-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
 .ac-chips::-webkit-scrollbar { display: none; }
 .ac-chips .chip { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-chips .scan-chip { color: var(--gold); border-color: var(--gold-soft); }
+.scan-msg { margin-top: 6px; }
+.scan-msg.busy { animation: scan-pulse 1.2s ease-in-out infinite; }
+@keyframes scan-pulse { 50% { opacity: .55; } }
+.scan-intro { margin: 0 0 4px; }
+
+/* Barcode scanner: full-screen camera with a guide box */
+.scanner { position: fixed; inset: 0; z-index: 200; background: #000; }
+.scanner-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scanner-shade { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: calc(var(--safe-top) + 14px) 18px calc(var(--safe-bottom) + 18px); background: linear-gradient(rgba(0,0,0,.65), rgba(0,0,0,.15) 30%, rgba(0,0,0,.15) 62%, rgba(0,0,0,.75)); }
+.scanner-top { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+.scanner-frame { position: relative; margin-top: auto; width: min(82vw, 340px); aspect-ratio: 16 / 9; border-radius: 14px; box-shadow: 0 0 0 2px var(--gold), 0 0 0 100vmax rgba(0,0,0,.35); }
+.scanner-frame i { position: absolute; left: 8%; right: 8%; top: 50%; height: 2px; background: var(--green); box-shadow: 0 0 10px var(--green); opacity: .8; animation: scan-line 2.2s ease-in-out infinite alternate; }
+@keyframes scan-line { from { transform: translateY(-38px); } to { transform: translateY(38px); } }
+@media (prefers-reduced-motion: reduce) { .scanner-frame i, .scan-msg.busy { animation: none; } }
+.scanner-msg { margin: 18px 0 auto; max-width: 340px; text-align: center; color: var(--text); font-size: 14px; line-height: 1.45; text-shadow: 0 1px 3px #000; }
+.scanner-manual { width: 100%; max-width: 380px; display: flex; gap: 8px; }
+.scanner-manual input { flex: 1; min-width: 0; font-size: 16px; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; padding-bottom: 0; }
 .chip svg { color: #c4a467; }
 .lunch-panel { display: grid; gap: 10px; margin-top: 8px; padding: 10px; border-radius: 10px; border: 1px dashed rgba(201, 163, 90, .45); background: rgba(201, 163, 90, .05); }
