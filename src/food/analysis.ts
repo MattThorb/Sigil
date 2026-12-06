@@ -286,6 +286,7 @@ export function adviceForDay(day: DaySummary, week: WeekSummary, profile: DietPr
     const suppD = (supp?.per100.vitD ?? 0) / 100;
     if (!supp) out.push({ id: 'vitd', kind: 'tip', text: 'October to March: the NHS advises a 10 µg vitamin D supplement every day.' });
     else if (suppD < 10) out.push({ id: 'vitd', kind: 'tip', text: `October to March: the NHS advises 10 µg of vitamin D a day. Your ${supp.name} gives about ${suppD} µg, so an extra vitamin D tablet is worth considering.` });
+    else if (!day.supplementTaken && hour >= 12 && hour < 24) out.push({ id: 'vitd', kind: 'tip', text: `Your ${supp.name} covers the 10 µg of vitamin D the NHS advises in winter. Tick it off once you've taken it.` });
   }
 
   if (logged && progress >= 0.75 && (day.totals.prot ?? 0) >= t.prot && (day.totals.fibre ?? 0) >= t.fibre) {

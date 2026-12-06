@@ -162,11 +162,12 @@ export const CATALOGUE: CatalogueEntry[] = [
   c('fish-batter', 'Cod, in batter, fried, takeaway', ['battered cod', 'cod in batter', 'battered fish'], { portion: 200 }),
   c('prawns', 'Prawns, king, purchased cooked', ['prawns', 'king prawns'], { portion: 80 }),
   // Boots A-Z multivitamin. Stored "per 100 g" as 100 × one tablet, with 1 tablet = 1 g, so grams = tablets.
-  // Typical 100% NRV amounts (the pack's table wasn't readable yet): check against the label and correct.
+  // From the label, per tablet: A 800 µg, D3 10 µg, C 80 mg, folic acid 200 µg, B12 2.5 µg, calcium 200 mg,
+  // magnesium 100 mg, iron 14 mg, zinc 10 mg, selenium 55 µg, iodine 150 µg (plus E, K, B1-B6, biotin, etc.).
   own('boots-az', 'Boots A-Z multivitamin', {
-    kcal: 0, vitA: 80000, vitD: 500, vitC: 8000, folate: 20000, b12: 250,
-    iron: 1400, zinc: 1000, iodine: 15000, selenium: 5500, calcium: 12000, magnesium: 10000,
-  }, ['boots a-z', 'boots a to z', 'a-z multivitamin', 'multivitamin', 'multivit', 'vitamin tablet', 'vitamins'], { tablet: 1 }, 'tablet', { src: 'estimate' }),
+    kcal: 0, vitA: 80000, vitD: 1000, vitC: 8000, folate: 20000, b12: 250,
+    iron: 1400, zinc: 1000, iodine: 15000, selenium: 5500, calcium: 20000, magnesium: 10000,
+  }, ['boots a-z', 'boots a to z', 'a-z multivitamin', 'multivitamin', 'multivit', 'vitamin tablet', 'vitamins'], { tablet: 1 }, 'tablet', { src: 'label' }),
   own('protein-shake', 'Protein shake (whey, made with water)', { kcal: 380, prot: 75, carb: 8, sugar: 6, fibre: 0, fat: 6, sat: 3.5, salt: 0.5, calcium: 450, lactose: 5 },
     ['protein shake', 'whey', 'protein powder', 'scoop of protein', 'protein'], { scoop: 30 }, 'scoop'),
   own('protein-bar', 'Protein bar', { kcal: 370, prot: 33, carb: 35, sugar: 5, fibre: 10, fat: 13, sat: 6, salt: 0.5 },
