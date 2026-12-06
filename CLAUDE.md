@@ -154,6 +154,7 @@ To change the database schema, add a new numbered file such as `migrations/0002_
 - If npm complains about install scripts: `npm approve-scripts esbuild workerd`.
 - Git Credential Manager has two GitHub accounts on the work PC. The repo is pinned with `git config credential.https://github.com.username MattThorb`, and the remote URL is `https://MattThorb@github.com/MattThorb/Sigil.git`.
 - After a deploy, the app shows a gold "A new version of Sigil is ready" bar with an **Update** button (`src/pwa.ts`, `registerType: 'prompt'`). It checks when the app is reopened or the window is focused (at most once a minute), and every 30 minutes. If the bar doesn't appear, close and reopen the iPhone PWA.
+- iOS keyboard: Safari doesn't shrink the page when the keyboard opens, so `src/keyboard.ts` tracks the visible area (`--vv-h`, `--vv-top`, `html.kb-open`) and sheets, pickers and the scanner fit into it (CSS under "Keyboard up"). The toolbar above the keyboard (arrows and tick) belongs to iOS and can't be hidden from a web app.
 - iOS: inputs must stay at 16px or larger (or Safari zooms in), and grid columns need `minmax(0,1fr)` so date inputs don't overflow. Respect `env(safe-area-inset-*)`.
 
 ## Roadmap
