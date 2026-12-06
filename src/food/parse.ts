@@ -158,8 +158,11 @@ function parseOne(text: string, index: FoodIndex, profile: DietProfile, knownUni
   let grams = gramsFor(food, amt.qty, unit, amt.size, amt.sizeWord);
   // Milk on cereal or in a hot drink: use your usual small amounts unless you typed one.
   const isMilk = food.id === profile.milkFoodId || /\bmilk\b/.test(food.name.toLowerCase());
+  // A cereal that wasn't recognised ("some new granola") still counts as cereal for the milk.
+  const cerealish = (p: ParsedItem) => /cereal|pops|flakes|krispies|granola|muesli|cheerios|shreddies|clusters|crunch|loops|puffs|bran/i.test(p.text);
+  if (isMilk && !amt.unit && !amt.explicit && prev && !prev.foodId && cerealish(prev)) grams = profile.cerealMilkMl;
   if (isMilk && !amt.unit && !amt.explicit && prev?.foodId) {
-    if (CEREAL_IDS.has(prev.foodId) || index.byId.get(prev.foodId)?.group === 'AI') grams = profile.cerealMilkMl;
+    if (CEREAL_IDS.has(prev.foodId) || index.byId.get(prev.foodId)?.group === 'AI' || cerealish(prev)) grams = profile.cerealMilkMl;
     else if (HOT_DRINK_IDS.has(prev.foodId)) grams = profile.drinkMilkMl;
     else if (prev.foodId === 'protein-shake') grams = 250;
   }

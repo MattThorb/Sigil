@@ -41,7 +41,9 @@ export interface FoodIndex {
 
 // ---------- text normalising ----------
 
-const STOP = new Set(['of', 'a', 'an', 'the', 'with', 'and', 'in', 'some', 'my', 'x', 'on', 'for', 'from', 'to', 'type', 'average', 'retail', 'homemade']);
+const STOP = new Set(['of', 'a', 'an', 'the', 'with', 'and', 'in', 'some', 'my', 'x', 'on', 'for', 'from', 'to', 'type', 'average', 'retail', 'homemade',
+  // Shop names: "choco pops m&s" should still match "choco pops"
+  'm', 's', 'ms', 'marks', 'spencer', 'spencers', 'waitrose', 'sainsbury', 'sainsburys', 'tesco', 'asda', 'aldi', 'lidl', 'morrisons', 'ocado']);
 const TOKEN_SYN: Record<string, string[]> = {
   yoghurt: ['yogurt'], soy: ['soya'], chickpea: ['chick', 'pea'], chickpeas: ['chick', 'pea'], gf: ['gluten', 'free'],
   houmous: ['hummus'], humous: ['hummus'], chilli: ['chili'], whisky: ['whiskey'], veg: ['vegetable'], veggie: ['vegetable'],

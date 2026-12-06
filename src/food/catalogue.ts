@@ -95,6 +95,8 @@ export const CATALOGUE: CatalogueEntry[] = [
   c('weetabix', 'Breakfast cereal, wheat biscuits, Weetabix type, fortified', ['weetabix', 'wheat biscuit'], { biscuit: 19 }),
   c('bran-flakes', 'Breakfast cereal, bran flakes, fortified', ['bran flakes'], { bowl: 40 }),
   c('rice-krispies', 'Breakfast cereal, rice, toasted/crisp, fortified', ['rice krispies', 'rice pops', 'crispy rice cereal'], { bowl: 30 }),
+  c('choco-pops', 'Breakfast cereal, rice, chocolate flavoured, fortified', ['choco pops', 'coco pops', 'chocolate rice pops', 'chocolate cereal', 'choco krispies', 'coco krispies'], { bowl: 30 }),
+  c('gf-choco-pops', 'Breakfast cereal, rice, chocolate flavoured, fortified', ['gluten free choco pops', 'gf choco pops', 'gluten free coco pops', 'gf coco pops', 'gluten free chocolate rice pops'], { bowl: 30 }, 'bowl', { addTags: TAG.glutenFree }),
   c('muesli', 'Muesli, Swiss style, unfortified', ['muesli'], { bowl: 50 }),
   c('granola', 'Breakfast cereal, crunchy/crispy muesli type cereal, with nuts, unfortified', ['granola', 'crunchy nut'], { bowl: 45 }),
   c('yogurt-soya', 'Yogurt, soya, non-dairy alternative to yogurt, fruit, fortified', ['soya yogurt', 'soy yogurt', 'alpro yogurt', 'dairy free yogurt'], { pot: 125, tbsp: 30 }),
