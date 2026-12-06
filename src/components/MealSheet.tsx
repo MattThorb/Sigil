@@ -24,6 +24,8 @@ interface Props {
   indexError: string;
   profile: DietProfile;
   savedMeals: SavedMeal[];
+  /** Open the barcode scanner straight away (the Scan tab). Closing it without scanning closes the sheet too. */
+  startScan?: boolean;
   onClose: () => void;
 }
 
@@ -42,7 +44,7 @@ function asRows(items: MealItem[]): Row[] {
   return items.map((it) => ({ ...it, confidence: it.foodId || it.per100 ? 'exact' : 'none', alternatives: [] }));
 }
 
-export default function MealSheet({ meal, isNew, preset, index, indexError, profile, savedMeals, onClose }: Props) {
+export default function MealSheet({ meal, isNew, preset, index, indexError, profile, savedMeals, startScan, onClose }: Props) {
   const [slot, setSlot] = useState<MealSlot>(meal.slot);
   const [date, setDate] = useState(meal.date);
   const [text, setText] = useState(meal.text);
@@ -54,7 +56,7 @@ export default function MealSheet({ meal, isNew, preset, index, indexError, prof
   const [showLunch, setShowLunch] = useState(false);
   const [size, setSize] = useState<(typeof SIZES)[number]['id']>('regular');
   const [saveAs, setSaveAs] = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(!!startScan);
   const [scanMsg, setScanMsg] = useState<{ text: string; busy?: boolean } | null>(null);
   const [labelScan, setLabelScan] = useState<{ barcode: string; name: string; intro: string } | null>(null);
   const overrides = useRef<Record<string, MealItem>>({});
@@ -450,7 +452,16 @@ export default function MealSheet({ meal, isNew, preset, index, indexError, prof
             onClose={() => setLabelScan(null)}
           />
         )}
-        {scanning && <BarcodeScanner onDetected={(code) => void onBarcode(code)} onClose={() => setScanning(false)} />}
+        {scanning && (
+          <BarcodeScanner
+            onDetected={(code) => void onBarcode(code)}
+            onClose={() => {
+              setScanning(false);
+              // Opened from the Scan tab and nothing added yet: there's no meal to show, so go back.
+              if (startScan && isNew && rows.length === 0 && !text.trim()) onClose();
+            }}
+          />
+        )}
       </div>
     </div>
   );

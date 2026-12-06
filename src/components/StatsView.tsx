@@ -1,16 +1,12 @@
 import { useMemo, useState } from 'react';
-import type { Area, DietProfile, SigilEvent, Task } from '../types';
-import type { FoodIndex } from '../food/foods';
+import type { Area, SigilEvent, Task } from '../types';
 import { CATEGORIES, TIERS } from '../types';
 import { saveArea, setSetting, uid } from '../db';
 import { exportHistoryCsv, exportTasksCsv } from '../csv';
 import { syncNow, useSyncStatus } from '../sync';
 import { Icon } from './Icon';
-import FoodStats from './FoodStats';
 
 interface Props {
-  foodIndex: FoodIndex | null;
-  profile: DietProfile;
   tasks: Task[];
   areas: Area[];
   events: SigilEvent[];
@@ -26,7 +22,7 @@ function dayKey(ts: number) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-export default function StatsView({ tasks, areas, events, xp, level, name, foodIndex, profile }: Props) {
+export default function StatsView({ tasks, areas, events, xp, level, name }: Props) {
   const sync = useSyncStatus();
   const [newArea, setNewArea] = useState('');
 
@@ -147,7 +143,6 @@ export default function StatsView({ tasks, areas, events, xp, level, name, foodI
         <Metric label="Want to buy (all time)" value={`£${Math.round(stats.spend('want_buy'))}`} />
       </div>
 
-      <FoodStats index={foodIndex} profile={profile} />
 
       <h3 className="section">Areas</h3>
       <div className="areas-edit">

@@ -1,23 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DietProfile, Meal, MealItem, MealSlot, SavedMeal } from '../types';
 import { blankMeal, db, deleteMeal, saveMeal, uid } from '../db';
 import type { FoodIndex } from '../food/foods';
 import {
-  addDays, adviceForDay, friendlyDate, itemNutrients, summarizeDay, summarizeWeek, sumItems, todayStr, weekStart,
-  type Advice,
+  addDays, adviceForDay, itemNutrients, summarizeDay, summarizeWeek, sumItems, todayStr, weekStart,
+  type Advice, type DaySummary,
 } from '../food/analysis';
-import { NUTRIENT, dailyTargets, fmtNutrient, WEEKLY_UNITS } from '../food/nutrients';
-import { dayWheel, spokesFor } from '../food/wheel';
+import { dailyTargets, WEEKLY_UNITS } from '../food/nutrients';
+import { dayWheel, hitCount, spokesFor } from '../food/wheel';
 import { SLOTS } from '../food/presets';
 import DietSettings from './DietSettings';
-import CustomFoodSheet from './CustomFoodSheet';
 import { Icon } from './Icon';
 import NutrientWheel, { GuideButton, WheelCaption } from './NutrientWheel';
 import NutrientGuide from './NutrientGuide';
-import { Bar, NutrientTable } from './NutrientBits';
+import { NutrientTable } from './NutrientBits';
 import { describeAmount } from '../food/units';
-import FoodWeek from './FoodWeek';
 
 interface Props {
   date: string;
@@ -33,10 +31,9 @@ interface Props {
 
 const isWaterOnly = (m: Meal) => m.slot === 'drinks' && m.items.length > 0 && m.items.every((i) => i.foodId === 'water');
 
+/** Today: the food day, laid out for a phone. Calories left, macros, the nutrient wheel, water, then each meal. */
 export default function FoodView({ date, setDate, index, indexError, profile, savedMeals, onOpenMeal, onEditSaved }: Props) {
   const [settings, setSettings] = useState(false);
-  const [addingFood, setAddingFood] = useState(false);
-  const [mode, setMode] = useState<'day' | 'week'>('day');
   const [sel, setSel] = useState<string | null>(null);
   const [guide, setGuide] = useState(false);
   const start = weekStart(date);
@@ -56,6 +53,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
   const advice = useMemo(() => adviceForDay(day, week, profile, index, hour), [day, week, profile, index, hour]);
   const todays = meals.filter((m) => m.date === date).sort((a, b) => a.createdAt - b.createdAt);
   const waterMeal = todays.find(isWaterOnly);
+  const hits = hitCount(daySpokes);
 
   const addWater = async (ml: number, text: string) => {
     const item: MealItem = { id: uid(), text, foodId: 'water', name: 'Water', grams: ml };
@@ -88,89 +86,118 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
 
   const newMeal = (slot: MealSlot) => onOpenMeal(blankMeal({ date, slot }), true);
 
+  const kcal = day.totals.kcal ?? 0;
+  const left = targets.kcal - kcal;
+  const water = day.fluidTargetMl ? day.fluidsMl / day.fluidTargetMl : 0;
+
   return (
-    <div className="page food">
-      <div className="date-nav">
-        {mode === 'day' ? (
-          <>
-            <button className="icon-btn" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}><Icon name="left" size={20} /></button>
-            <button className="date-label" onClick={() => setDate(today)}>{friendlyDate(date)}</button>
-            <button className="icon-btn" aria-label="Next day" onClick={() => setDate(addDays(date, 1))} disabled={date >= today}><Icon name="right" size={20} /></button>
-          </>
-        ) : (
-          <>
-            <button className="icon-btn" aria-label="Previous week" onClick={() => setDate(addDays(date, -7))}><Icon name="left" size={20} /></button>
-            <button className="date-label" onClick={() => setDate(today)}>{weekLabel(start, end, today)}</button>
-            <button className="icon-btn" aria-label="Next week" onClick={() => setDate(addDays(date, 7) > today ? today : addDays(date, 7))} disabled={end >= today}><Icon name="right" size={20} /></button>
-          </>
-        )}
-      </div>
-      <div className="seg-buttons food-mode" role="tablist">
-        <button role="tab" aria-selected={mode === 'day'} className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>Day</button>
-        <button role="tab" aria-selected={mode === 'week'} className={mode === 'week' ? 'on' : ''} onClick={() => setMode('week')}>Week</button>
+    <div className="page food today">
+      <div className="today-head">
+        <div className="th-date">
+          <span className="th-day">{date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : longDay(date, 'weekday')}</span>
+          <span className="th-sub">{longDay(date, 'full')}</span>
+        </div>
+        <button className="round-btn" aria-label="Nutrient guide" onClick={() => setGuide(true)}><Icon name="info" size={20} /></button>
+        <button className="round-btn" aria-label="Diet settings" onClick={() => setSettings(true)}><Icon name="gear" size={20} /></button>
       </div>
 
-      {mode === 'week' ? (
-        <>
-        <ClaudeNote />
-        <FoodWeek week={week} targets={targets} profile={profile} today={today} selected={sel} onSelect={setSel} onPickDay={(d) => { setDate(d); setMode('day'); }} />
-        </>
-      ) : (<>
-      <div className="food-summary">
-        <GuideButton onClick={() => setGuide(true)} />
-        <NutrientWheel spokes={daySpokes} kcal={day.totals.kcal ?? 0} kcalTarget={targets.kcal} selected={sel} onSelect={setSel} />
-        <WheelCaption spokes={daySpokes} selected={sel} onInfo={() => setGuide(true)} />
-        <div className="macro-grid">
-          {(['carb', 'fat', 'sugar', 'salt'] as const).map((k) => (
-            <div key={k} className="macro">
-              <span className="macro-label">{NUTRIENT[k].label}{NUTRIENT[k].kind === 'limit' ? <small> limit</small> : null}</span>
-              <span className="macro-num">{fmtNutrient(k, day.totals[k] ?? 0).replace(/ g$/, '')}<small>/{fmtNutrient(k, targets[k])}</small></span>
-              <Bar value={day.totals[k] ?? 0} target={targets[k]} kind={NUTRIENT[k].kind} />
+      <DayStrip date={date} today={today} days={week.days} kcalTarget={targets.kcal} onPick={setDate} />
+
+      <section className="hero-card">
+        <div className="hero-text">
+          <span className="hero-label">{left >= 0 ? 'Calories left' : 'Over target'}</span>
+          <span className="hero-num">{Math.abs(Math.round(left)).toLocaleString('en-GB')}<small> kcal</small></span>
+          <span className="hero-sub">
+            {Math.round(kcal).toLocaleString('en-GB')} eaten · {targets.kcal.toLocaleString('en-GB')} target
+          </span>
+          {day.alcoholUnits > 0 && <span className="hero-pill"><Icon name="glass" size={13} /> {day.alcoholUnits.toFixed(1)} units</span>}
+        </div>
+        <Ring pct={targets.kcal ? kcal / targets.kcal : 0} size={112} stroke={11} cls={left < 0 ? 'over' : 'kcal'}>
+          <Icon name="food" size={26} />
+        </Ring>
+      </section>
+
+      <div className="macro-tiles">
+        {([
+          ['prot', 'Protein'],
+          ['carb', 'Carbs'],
+          ['fat', 'Fat'],
+        ] as const).map(([k, label]) => {
+          const v = day.totals[k] ?? 0;
+          const t = targets[k] ?? 0;
+          return (
+            <div key={k} className={`macro-tile m-${k}`}>
+              <span className="mt-label">{label}</span>
+              <Ring pct={t ? v / t : 0} size={70} stroke={7} cls={`m-${k}`}>
+                <span className="mt-num">{Math.round(v)}<small>g</small></span>
+              </Ring>
+              <span className="mt-of">of {t} g</span>
             </div>
-          ))}
-        </div>
-        <div className="stat-row">
-          <span className={`stat ${day.fiveADay >= 5 ? 'hit' : ''}`}><Icon name="leaf" size={15} /> {day.fiveADay} of 5 a day</span>
-          <span className={`stat ${day.fluidsMl >= day.fluidTargetMl ? 'hit' : ''}`}><Icon name="drop" size={15} /> {(day.fluidsMl / 1000).toFixed(1)} / {(day.fluidTargetMl / 1000).toFixed(1)} L</span>
-          {day.alcoholUnits > 0 && <span className="stat alc"><Icon name="glass" size={15} /> {day.alcoholUnits.toFixed(1)} units</span>}
-        </div>
-        <div className="water-row">
-          <button className="btn ghost small" onClick={() => addWater(profile.bottleMl, `1 ${profile.bottleName.toLowerCase()}`)}>
-            <Icon name="drop" size={15} /> + {profile.bottleName}
-          </button>
-          <button className="btn ghost small" onClick={() => addWater(250, 'glass of water')}>
-            <Icon name="drop" size={15} /> + Glass
-          </button>
-          {waterMeal && (
-            <button className="icon-btn" aria-label="Undo last water" onClick={undoWater}><Icon name="undo" size={16} /></button>
-          )}
-        </div>
-        {profile.supplementId && (
-          <button className={`supp-row ${suppMeal ? 'on' : ''}`} onClick={toggleSupp} aria-pressed={!!suppMeal}>
-            <span className="supp-box">{suppMeal && <Icon name="check" size={14} />}</span>
-            <span className="supp-name">{suppFood?.name ?? 'Daily vitamin'}</span>
-            <small>{suppMeal ? 'Taken' : 'Tap when taken'}</small>
-          </button>
-        )}
+          );
+        })}
       </div>
+      <div className="limit-row">
+        {(['sugar', 'salt'] as const).map((k) => {
+          const v = day.totals[k] ?? 0;
+          const t = targets[k] ?? 0;
+          const pct = t ? v / t : 0;
+          return (
+            <div key={k} className={`limit ${pct > 1 ? 'over' : pct > 0.85 ? 'near' : ''}`}>
+              <span className="lm-label">{k === 'sugar' ? 'Sugars' : 'Salt'} <small>limit</small></span>
+              <span className="lm-num">{k === 'salt' ? v.toFixed(1) : Math.round(v)}<small> / {t} g</small></span>
+              <span className="lm-bar"><span style={{ width: `${Math.min(1, pct) * 100}%` }} /></span>
+            </div>
+          );
+        })}
+      </div>
+
+      <section className="card nutrients-card">
+        <div className="card-head">
+          <span className="card-title">Nutrients</span>
+          <span className="card-meta"><b>{hits}</b> of {daySpokes.length} hit</span>
+          <GuideButton onClick={() => setGuide(true)} />
+        </div>
+        <NutrientWheel spokes={daySpokes} kcal={hits} kcalTarget={daySpokes.length} selected={sel} onSelect={setSel} centreSub={`of ${daySpokes.length} targets`} />
+        <WheelCaption spokes={daySpokes} selected={sel} onInfo={() => setGuide(true)} />
+      </section>
+
+      <section className="card water-tile">
+        <div className="wt-top">
+          <Icon name="drop" size={20} />
+          <span className="wt-num">{(day.fluidsMl / 1000).toFixed(1)}<small> / {(day.fluidTargetMl / 1000).toFixed(1)} L</small></span>
+          {waterMeal && <button className="icon-btn" aria-label="Undo last water" onClick={undoWater}><Icon name="undo" size={16} /></button>}
+        </div>
+        <span className={`wt-bar ${water >= 1 ? 'hit' : ''}`}><span style={{ width: `${Math.min(1, water) * 100}%` }} /></span>
+        <div className="wt-btns">
+          <button className="pill-btn" onClick={() => addWater(profile.bottleMl, `1 ${profile.bottleName.toLowerCase()}`)}><Icon name="plus" size={14} /> {profile.bottleName}</button>
+          <button className="pill-btn" onClick={() => addWater(250, 'glass of water')}><Icon name="plus" size={14} /> Glass</button>
+        </div>
+      </section>
+      {profile.supplementId && (
+        <button className={`supp-row card ${suppMeal ? 'on' : ''}`} onClick={toggleSupp} aria-pressed={!!suppMeal}>
+          <span className="supp-box">{suppMeal && <Icon name="check" size={14} />}</span>
+          <span className="supp-name">{suppFood?.name ?? 'Daily vitamin'}</span>
+          <small>{suppMeal ? 'Taken' : 'Tap when taken'}</small>
+        </button>
+      )}
 
       {indexError && <div className="attention-note">Food list unavailable ({indexError}). Totals will appear once it loads.</div>}
 
       {SLOTS.map((s) => {
         const list = todays.filter((m) => m.slot === s.id);
         const usual = savedMeals.filter((u) => u.slot === s.id);
-        const kcal = list.reduce((sum, m) => sum + (sumItems(m.items, index).kcal ?? 0), 0);
+        const slotKcal = list.reduce((sum, m) => sum + (sumItems(m.items, index).kcal ?? 0), 0);
         return (
-          <section key={s.id} className="list-section meal-section">
-            <h3 className="list-head">
-              {s.label}
-              {kcal > 0 && <em>{Math.round(kcal)} kcal</em>}
-              <button className="icon-btn add-meal" aria-label={`Add ${s.label.toLowerCase()}`} onClick={() => newMeal(s.id)}><Icon name="plus" size={16} /></button>
-            </h3>
+          <section key={s.id} className="card slot-card">
+            <div className="slot-head">
+              <span className="slot-name">{s.label}</span>
+              {slotKcal > 0 && <span className="slot-kcal">{Math.round(slotKcal).toLocaleString('en-GB')} kcal</span>}
+              <button className="slot-add" aria-label={`Add ${s.label.toLowerCase()}`} onClick={() => newMeal(s.id)}><Icon name="plus" size={18} /></button>
+            </div>
             {list.length === 0 ? (
-              <button className="meal-empty" onClick={() => newMeal(s.id)}>Add {s.label.toLowerCase()}</button>
+              <button className="slot-empty" onClick={() => newMeal(s.id)}>Nothing yet · tap to add</button>
             ) : (
-              <div className="rows">
+              <div className="slot-meals">
                 {list.map((m) => (isWaterOnly(m) ? <WaterRow key={m.id} meal={m} profile={profile} onOpen={() => onOpenMeal(m, false)} /> : <MealCard key={m.id} meal={m} index={index} title={mealTitle(m, savedMeals)} onOpen={() => onOpenMeal(m, false)} />))}
               </div>
             )}
@@ -192,24 +219,11 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
       <ClaudeNote />
 
       <NutrientTable totals={day.totals} targets={targets} title="All nutrients" />
+      <p className="hint today-foot">This week: {week.glutenMeals} of ~{profile.prefs.glutenPerWeek} gluten meals · {Math.round(week.units * 10) / 10} of {WEEKLY_UNITS} units</p>
 
-      <div className="week-line">
-        <span>This week</span>
-        <span>{week.loggedDays} day{week.loggedDays === 1 ? '' : 's'} logged</span>
-        <span>{week.glutenMeals} of ~{profile.prefs.glutenPerWeek} gluten meals</span>
-        <span>{Math.round(week.units * 10) / 10} of {WEEKLY_UNITS} units</span>
-      </div>
-      </>)}
-
-      <div className="btn-row food-tools">
-        <button className="btn ghost" onClick={() => setSettings(true)}><Icon name="gear" size={16} /> Diet settings</button>
-        <button className="btn ghost" onClick={() => setAddingFood(true)}><Icon name="plus" size={16} /> Food from a label</button>
-      </div>
-      <p className="hint credit">Food data: McCance and Widdowson's CoFID 2021, Open Government Licence. Barcode data: Open Food Facts, Open Database Licence.</p>
-
-      {guide && mode === 'day' && (
+      {guide && (
         <NutrientGuide
-          subtitle={friendlyDate(date)}
+          subtitle={longDay(date, 'full')}
           spokes={daySpokes}
           totals={day.totals}
           targets={targets}
@@ -219,11 +233,90 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
         />
       )}
       {settings && <DietSettings profile={profile} onEditSaved={onEditSaved} onClose={() => setSettings(false)} />}
-      {addingFood && <CustomFoodSheet initialName="" onSaved={() => setAddingFood(false)} onClose={() => setAddingFood(false)} />}
     </div>
   );
 }
 
+/** "Sunday" or "Sunday 6 December". */
+function longDay(d: string, style: 'weekday' | 'full'): string {
+  const dt = new Date(`${d}T12:00:00`);
+  return style === 'weekday'
+    ? dt.toLocaleDateString('en-GB', { weekday: 'long' })
+    : dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+/** A progress ring with something in the middle. */
+export function Ring({ pct, size, stroke, cls, children }: { pct: number; size: number; stroke: number; cls: string; children?: ReactNode }) {
+  const r = (size - stroke) / 2;
+  const len = 2 * Math.PI * r;
+  const p = Math.max(0, Math.min(1, pct));
+  return (
+    <span className={`ring ${cls} ${pct >= 1 ? 'full' : ''}`} style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle className="ring-bg" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} />
+        <circle
+          className="ring-fg"
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          strokeWidth={stroke}
+          strokeDasharray={`${(len * p).toFixed(2)} ${len.toFixed(2)}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </svg>
+      <span className="ring-in">{children}</span>
+    </span>
+  );
+}
+
+const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/** Mon–Sun of the shown week: tap a day; swipe or use the arrows for other weeks. A dot marks days with food logged (brighter the closer to your calories). */
+function DayStrip({ date, today, days, kcalTarget, onPick }: { date: string; today: string; days: DaySummary[]; kcalTarget: number; onPick: (d: string) => void }) {
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const start = weekStart(date);
+  const canNext = addDays(start, 7) <= today;
+  const go = (weeks: number) => {
+    if (weeks > 0 && !canNext) return;
+    const d = addDays(date, 7 * weeks);
+    onPick(d > today ? today : d);
+  };
+  return (
+    <div
+      className="day-strip"
+      onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+      onTouchEnd={(e) => {
+        const t = touch.current;
+        touch.current = null;
+        if (!t) return;
+        const dx = e.changedTouches[0].clientX - t.x;
+        const dy = e.changedTouches[0].clientY - t.y;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+      }}
+    >
+      <button className="ds-arrow" aria-label="Previous week" onClick={() => go(-1)}><Icon name="left" size={16} /></button>
+      {days.map((d, i) => {
+        const future = d.date > today;
+        const pct = kcalTarget ? (d.totals.kcal ?? 0) / kcalTarget : 0;
+        return (
+          <button
+            key={d.date}
+            className={`ds-day ${d.date === date ? 'on' : ''} ${d.date === today ? 'today' : ''}`}
+            disabled={future}
+            onClick={() => onPick(d.date)}
+            aria-label={new Date(`${d.date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+            aria-current={d.date === date ? 'date' : undefined}
+          >
+            <span className="ds-letter">{LETTERS[i]}</span>
+            <span className="ds-num">{Number(d.date.slice(8))}</span>
+            <span className={`ds-dot ${d.mealCount ? 'on' : ''}`} style={d.mealCount ? { opacity: 0.35 + 0.65 * Math.min(1, pct) } : undefined} />
+          </button>
+        );
+      })}
+      <button className="ds-arrow" aria-label="Next week" onClick={() => go(1)} disabled={!canNext}><Icon name="right" size={16} /></button>
+    </div>
+  );
+}
 
 /** Today's tips: the two most useful first (they're already in order of importance), the rest behind "Show all". */
 function Tips({ advice }: { advice: Advice[] }) {
@@ -247,7 +340,7 @@ function Tips({ advice }: { advice: Advice[] }) {
 }
 
 /** The weekly note from the last /food-review run (setting 'claudeNote'), shown for 8 days. */
-function ClaudeNote() {
+export function ClaudeNote() {
   const note = useLiveQuery(async () => {
     const s = await db.settings.get('claudeNote');
     return s && !s.deleted ? (s.value as { at: number; text: string }) : null;
@@ -333,12 +426,4 @@ function WaterRow({ meal, profile, onOpen }: { meal: Meal; profile: DietProfile;
       <span className="water-ml">{(ml / 1000).toFixed(2)} L</span>
     </div>
   );
-}
-
-/** "This week", "Last week" or "24 Nov – 30 Nov". */
-function weekLabel(start: string, end: string, today: string): string {
-  if (today >= start && today <= end) return 'This week';
-  if (addDays(today, -7) >= start && addDays(today, -7) <= end) return 'Last week';
-  const f = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  return `${f(start)} – ${f(end)}`;
 }
