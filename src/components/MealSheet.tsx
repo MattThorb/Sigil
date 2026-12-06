@@ -114,14 +114,18 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
     textRef.current?.focus();
   };
 
-  /** Add one serving of a food as its own row, and its name to the text so the meal reads right. */
-  const addFood = (food: Food) => {
+  /** Add a food as its own row (your usual amount of it, else one serving), and its name to the text so the meal reads right.
+   * Returns the grams used and whether they came from an earlier meal. */
+  const addFood = (food: Food): { grams: number; usual: boolean } => {
+    // The amount you had last time you logged it with no amount typed (how scans and these rows are written).
+    const usual = memory.amounts.get(`${food.id}||`);
+    const grams = usual !== undefined ? Math.round(usual) : food.units[food.unit] ?? 100;
     // The full name ("Coca-Cola 330ml Can"): a bare product name like "330ml Can" would read as an amount.
     const words = food.name.replace(/[,;+\n]/g, ' ').replace(/\s+/g, ' ').trim();
     // Read the box itself: this runs after a lookup, when `text` from that render may be out of date.
     const cur = textRef.current?.value ?? text;
     const nextText = cur.trim() ? `${cur.trim().replace(/,$/, '')}, ${words}` : words;
-    const row: Row = { id: uid(), text: words, foodId: food.id, name: food.name, grams: food.units[food.unit] ?? 100, confidence: 'exact', alternatives: [] };
+    const row: Row = { id: uid(), text: words, foodId: food.id, name: food.name, grams, confidence: 'exact', alternatives: [], ...(usual !== undefined ? { remembered: true } : {}) };
     // The food list rebuilds a moment after a new food is saved, so don't re-read the text now: keep this row as is.
     parsedText.current = nextText;
     setText(nextText);
@@ -130,6 +134,7 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
       overrides.current[keysFor(next)[next.length - 1]] = toMealItem(row);
       return next;
     });
+    return { grams, usual: usual !== undefined };
   };
 
   const onBarcode = async (code: string) => {
@@ -137,8 +142,8 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
     setScanMsg({ text: `Looking up ${code}…`, busy: true });
     const mine = await findLocalBarcode(code);
     if (mine) {
-      addFood(customToFood(mine));
-      setScanMsg({ text: `Added ${mine.name}. Check the amount.` });
+      const added = addFood(customToFood(mine));
+      setScanMsg({ text: added.usual ? `Added ${mine.name}: ${added.grams} ${mine.liquid ? 'ml' : 'g'}, the same as last time.` : `Added ${mine.name}. Check the amount.` });
       return;
     }
     const r = await lookupBarcode(code);
