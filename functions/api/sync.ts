@@ -14,7 +14,7 @@ interface SyncBody { lastRev: number; records?: InRecord[]; events?: InEvent[] }
 
 const PAGE = 1000;
 const MAX_IN = 2000;
-const RECORD_TYPES = new Set(['task', 'area', 'setting', 'reward']);
+const RECORD_TYPES = new Set(['task', 'area', 'setting', 'reward', 'meal', 'food']);
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   let body: SyncBody;

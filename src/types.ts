@@ -55,6 +55,100 @@ export interface Area { id: string; name: string; order: number; updatedAt: numb
 
 export interface Setting { id: string; value: unknown; updatedAt: number; deleted: boolean; dirty: 0 | 1 }
 
+// ---------- food ----------
+
+/** Nutrient amounts. Keys and units are defined in src/food/nutrients.ts. */
+export type Nutrients = Partial<Record<string, number>>;
+
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'drinks';
+
+export interface MealItem {
+  id: string;
+  /** What was typed for this item, e.g. "2 slices gf toast" */
+  text: string;
+  /** Food in the database (CoFID code, catalogue id or custom food id). null = not matched yet. */
+  foodId: string | null;
+  /** Display name, kept so the meal still reads well if the food database changes */
+  name: string;
+  /** Amount in grams (or ml for drinks) */
+  grams: number;
+  /** Nutrients per 100 g/ml when they don't come from the database (e.g. a Claude review estimate) */
+  per100?: Nutrients;
+  /** A rough guess (catered lunches, unusual portions); Claude reviews these first */
+  estimate?: boolean;
+}
+
+export interface MealReview { at: number; note: string; by: 'claude' }
+
+export interface Meal {
+  id: string;
+  date: string; // YYYY-MM-DD
+  slot: MealSlot;
+  /** Original text as typed */
+  text: string;
+  items: MealItem[];
+  note: string;
+  /** Catered work lunch (portions are a guess) */
+  workLunch: boolean;
+  /** Set when Claude has checked this meal */
+  review: MealReview | null;
+  createdAt: number;
+  updatedAt: number;
+  deleted: boolean;
+  dirty: 0 | 1;
+}
+
+/** A food added by hand (e.g. from a packet label) or by a Claude review. Values are per 100 g/ml. */
+export interface CustomFood {
+  id: string;
+  name: string;
+  aliases: string[];
+  per100: Nutrients;
+  /** Typical serving in g/ml */
+  serving: number;
+  servingLabel: string;
+  liquid: boolean;
+  /** Bit flags from FOOD_TAGS in src/food/tags.ts; null = work them out from the name */
+  tags: number | null;
+  updatedAt: number;
+  deleted: boolean;
+  dirty: 0 | 1;
+}
+
+export interface DietPrefs {
+  avoidSpicy: boolean;
+  avoidSeafood: boolean;
+  avoidGarlicOnion: boolean;
+  /** Gluten meals a week that are fine (gluten-free preferred otherwise) */
+  glutenPerWeek: number;
+  avoidLactose: boolean;
+  cheeseOk: boolean;
+}
+
+export interface DietProfile {
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  sex: 'male' | 'female';
+  /** 1.2 sedentary, 1.375 light, 1.55 moderate, 1.725 very active */
+  activity: number;
+  goal: 'maintain' | 'lose' | 'gain';
+  /** g protein per kg body weight */
+  proteinPerKg: number;
+  prefs: DietPrefs;
+  /** Usual water bottle size in ml (21 oz Hydro Flask = 621 ml) */
+  bottleMl: number;
+  bottleName: string;
+  /** Which food "milk" means, and how much goes on cereal / in a coffee */
+  milkFoodId: string;
+  cerealMilkMl: number;
+  drinkMilkMl: number;
+  /** Days with catered lunches at work (0 = Monday) */
+  workLunchDays: number[];
+}
+
+export interface SavedMeal { id: string; name: string; slot: MealSlot; text: string; items: MealItem[] }
+
 export type EventType =
   | 'create' | 'edit' | 'delete' | 'complete' | 'uncomplete' | 'checkin' | 'uncheckin'
   | 'subtask_done' | 'subtask_undone' | 'timer_start' | 'timer_stop';

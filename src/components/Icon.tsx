@@ -28,6 +28,16 @@ export const PATHS: Record<string, string> = {
   fit: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
   diamond: 'M12 3l8 9-8 9-8-9z',
   download: 'M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 20h14',
+  food: 'M5 3v5a2 2 0 0 0 4 0V3 M7 3v5 M7 10v11 M16.5 21V3c2 1.5 3 4.5 3 8h-3',
+  drop: 'M12 3.5s-6 6.5-6 11a6 6 0 0 0 12 0c0-4.5-6-11-6-11z',
+  glass: 'M7 4h10l-1.2 15.2a1 1 0 0 1-1 .8H9.2a1 1 0 0 1-1-.8z M7.4 9h9.2',
+  leaf: 'M5 19c0-8 5-13 14-14 0 9-5 14-13 14 M5 19l7-7',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  minus: 'M5 12h14',
+  gear: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M5.6 18.4l2.1-2.1 M16.3 7.7l2.1-2.1',
+  sparkle: 'M12 4l1.8 4.6L18.5 10l-4.7 1.4L12 16l-1.8-4.6L5.5 10l4.7-1.4z',
+  briefcase: 'M4 8.5h16v10.5H4z M9 8.5V5.5h6v3 M4 13.5h16',
 };
 
 /** The symbol key for an area, matched by name (custom areas without a symbol return null). */

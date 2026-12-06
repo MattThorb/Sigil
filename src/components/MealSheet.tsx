@@ -1,0 +1,381 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { DietProfile, Meal, MealItem, MealSlot, SavedMeal } from '../types';
+import { deleteMeal, saveMeal, setSetting, uid } from '../db';
+import type { Food, FoodIndex } from '../food/foods';
+import { applyAutocomplete, autocomplete, gramsFor, parseMeal, toMealItem, type ParsedItem } from '../food/parse';
+import { itemNutrients, sumItems, dayOfWeek } from '../food/analysis';
+import { tagChips } from '../food/tags';
+import { DRINK_PRESETS, SIZES, SLOTS, platesFor, scalePlate } from '../food/presets';
+import FoodPicker from './FoodPicker';
+import { Icon } from './Icon';
+
+interface Props {
+  meal: Meal;
+  isNew: boolean;
+  index: FoodIndex | null;
+  indexError: string;
+  profile: DietProfile;
+  savedMeals: SavedMeal[];
+  onClose: () => void;
+}
+
+type Row = ParsedItem;
+
+/** Items are matched to edits by the text they came from (plus a count, for combos like "full english"). */
+function keysFor(items: { text: string }[]): string[] {
+  const seen: Record<string, number> = {};
+  return items.map((it) => {
+    const n = (seen[it.text] = (seen[it.text] ?? 0) + 1);
+    return `${it.text.toLowerCase()}#${n}`;
+  });
+}
+
+function asRows(items: MealItem[]): Row[] {
+  return items.map((it) => ({ ...it, confidence: it.foodId || it.per100 ? 'exact' : 'none', alternatives: [] }));
+}
+
+export default function MealSheet({ meal, isNew, index, indexError, profile, savedMeals, onClose }: Props) {
+  const [slot, setSlot] = useState<MealSlot>(meal.slot);
+  const [date, setDate] = useState(meal.date);
+  const [text, setText] = useState(meal.text);
+  const [rows, setRows] = useState<Row[]>(() => asRows(meal.items));
+  const [note, setNote] = useState(meal.note);
+  const [workLunch, setWorkLunch] = useState(meal.workLunch);
+  const [picker, setPicker] = useState<number | null>(null);
+  const [showLunch, setShowLunch] = useState(false);
+  const [size, setSize] = useState<(typeof SIZES)[number]['id']>('regular');
+  const [saveAs, setSaveAs] = useState<string | null>(null);
+  const overrides = useRef<Record<string, MealItem>>({});
+  const parsedText = useRef(meal.text);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const swipeStart = useRef<number | null>(null);
+
+  // Seed edits from the saved meal, so re-parsing keeps them (and Claude's corrections) where the text is unchanged.
+  useEffect(() => {
+    const k = keysFor(meal.items);
+    meal.items.forEach((it, i) => (overrides.current[k[i]] = it));
+  }, [meal]);
+
+  // Re-read the text as you type (only once it differs from what's already been parsed).
+  useEffect(() => {
+    if (!index || text === parsedText.current) return;
+    const t = setTimeout(() => {
+      parsedText.current = text;
+      const parsed = parseMeal(text, index, profile);
+      const k = keysFor(parsed);
+      setRows(parsed.map((p, i) => (overrides.current[k[i]] ? { ...p, ...overrides.current[k[i]], id: p.id, confidence: 'exact' } : p)));
+    }, 180);
+    return () => clearTimeout(t);
+  }, [text, index, profile]);
+
+  const suggestions = useMemo(() => (index ? autocomplete(text, index, profile) : []), [text, index, profile]);
+  const totals = sumItems(rows, index);
+  const isWorkDay = profile.workLunchDays.includes(dayOfWeek(date));
+  const plates = platesFor(profile.prefs);
+  const slotSaved = savedMeals.filter((s) => s.slot === slot);
+  const otherSaved = savedMeals.filter((s) => s.slot !== slot);
+
+  const updateRow = (i: number, patch: Partial<Row>) => {
+    setRows((cur) => {
+      const next = cur.map((r, j) => (j === i ? { ...r, ...patch, confidence: patch.foodId !== undefined || patch.per100 ? 'exact' : r.confidence } : r));
+      const k = keysFor(next);
+      overrides.current[k[i]] = toMealItem(next[i]);
+      return next;
+    });
+  };
+
+  const removeRow = (i: number) => {
+    setRows((cur) => {
+      const k = keysFor(cur);
+      delete overrides.current[k[i]];
+      return cur.filter((_, j) => j !== i);
+    });
+  };
+
+  const pickFood = (i: number, food: Food) => {
+    const row = rows[i];
+    const grams = row.grams > 0 ? row.grams : gramsFor(food, 1);
+    updateRow(i, { foodId: food.id, name: food.name, grams, per100: undefined });
+    setPicker(null);
+  };
+
+  const appendText = (t: string) => {
+    setText((cur) => (cur.trim() ? `${cur.trim().replace(/,$/, '')}, ${t}` : t));
+    textRef.current?.focus();
+  };
+
+  const applySaved = (s: SavedMeal) => {
+    const k = keysFor(s.items);
+    s.items.forEach((it, i) => (overrides.current[k[i]] = { ...it, id: uid() }));
+    parsedText.current = s.text;
+    setText(s.text);
+    setRows(asRows(s.items.map((it) => ({ ...it, id: uid() }))));
+  };
+
+  const choosePlate = (plateText: string) => {
+    const mult = SIZES.find((s) => s.id === size)!.mult;
+    setText(scalePlate(plateText, mult));
+    setWorkLunch(true);
+    setShowLunch(false);
+  };
+
+  const canSave = rows.length > 0 || text.trim().length > 0;
+
+  const save = async () => {
+    if (!canSave) return onClose();
+    const items: MealItem[] = rows.map((r) => ({ ...toMealItem(r), ...(workLunch ? { estimate: true } : {}) }));
+    const changedItems = JSON.stringify(items.map((i) => [i.foodId, i.grams, i.per100])) !== JSON.stringify(meal.items.map((i) => [i.foodId, i.grams, i.per100]));
+    await saveMeal({
+      ...meal,
+      slot,
+      date,
+      text: text.trim(),
+      items,
+      note: note.trim(),
+      workLunch,
+      // An edited meal needs checking again; just moving it keeps the review.
+      review: changedItems ? null : meal.review,
+    });
+    if (saveAs !== null && saveAs.trim()) {
+      const entry: SavedMeal = { id: uid(), name: saveAs.trim(), slot, text: text.trim(), items: items.map((i) => ({ ...i, estimate: undefined })) };
+      await setSetting('savedMeals', [...savedMeals.filter((s) => s.name.toLowerCase() !== entry.name.toLowerCase()), entry]);
+    }
+    onClose();
+  };
+
+  const close = () => {
+    // Closing keeps what you typed, like the task sheet. Empty new meals are simply discarded.
+    if (isNew && !canSave) return onClose();
+    void save();
+  };
+
+  return (
+    <div className="sheet-backdrop" onClick={close}>
+      <div className="sheet meal-sheet" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="sheet-head"
+          onTouchStart={(e) => (swipeStart.current = e.touches[0].clientY)}
+          onTouchEnd={(e) => {
+            const start = swipeStart.current;
+            swipeStart.current = null;
+            if (start !== null && e.changedTouches[0].clientY - start > 70) close();
+          }}
+        >
+          <div className="sheet-handle" />
+          <div className="sheet-top">
+            <div className="meal-title">{isNew ? 'Log food' : 'Edit meal'}</div>
+            <button className="close-btn" onClick={close} aria-label="Close">
+              <Icon name="x" size={22} />
+            </button>
+          </div>
+          <div className="seg-buttons slot-buttons">
+            {SLOTS.map((s) => (
+              <button key={s.id} className={slot === s.id ? 'on' : ''} onClick={() => setSlot(s.id)}>{s.label}</button>
+            ))}
+          </div>
+        </div>
+
+        <div className="form">
+          <div className="field">
+            <textarea
+              ref={textRef}
+              className="meal-input"
+              rows={2}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={slot === 'drinks' ? 'e.g. 3 pints of lager, vodka and lemonade' : 'e.g. 2 eggs, 2 slices gf toast, coffee with soy milk'}
+              autoFocus={isNew && !text}
+            />
+            {suggestions.length > 0 && (
+              <div className="ac-chips">
+                {suggestions.map((f) => (
+                  <button key={f.id} className="chip" onClick={() => {
+                    setText(applyAutocomplete(text, f));
+                    textRef.current?.focus();
+                  }}>
+                    {f.source === 'cofid' ? f.name : f.aliases[0] ?? f.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!index && <div className="hint">{indexError ? `Food list unavailable: ${indexError}` : 'Loading the food list…'}</div>}
+          </div>
+
+          {(slotSaved.length > 0 || otherSaved.length > 0) && !text && (
+            <div className="field">
+              <span className="field-label">Your usual meals</span>
+              <div className="chips wrap">
+                {[...slotSaved, ...otherSaved].map((s) => (
+                  <button key={s.id} className="chip" onClick={() => applySaved(s)}>{s.name}</button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {slot === 'lunch' && isWorkDay && (
+            <div className="field">
+              <button className={`chip ${workLunch ? 'on' : ''}`} onClick={() => setShowLunch((v) => !v)}>
+                <Icon name="briefcase" size={15} /> Catered work lunch
+              </button>
+              {showLunch && (
+                <div className="lunch-panel">
+                  <div className="seg-buttons">
+                    {SIZES.map((s) => (
+                      <button key={s.id} className={size === s.id ? 'on' : ''} onClick={() => setSize(s.id)}>{s.label} plate</button>
+                    ))}
+                  </div>
+                  <div className="chips wrap">
+                    {plates.map((p) => (
+                      <button key={p.id} className="chip" onClick={() => choosePlate(p.text)}>{p.label}</button>
+                    ))}
+                  </div>
+                  <div className="hint">Pick the closest plate, then edit the text to match what was served. Portions are marked as a guess for Claude to check.</div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {slot === 'drinks' && (
+            <div className="field">
+              <div className="chips wrap">
+                <button className="chip" onClick={() => appendText(`1 ${profile.bottleName.toLowerCase()}`)}><Icon name="drop" size={14} /> {profile.bottleName}</button>
+                <button className="chip" onClick={() => appendText('glass of water')}><Icon name="drop" size={14} /> Glass of water</button>
+                {DRINK_PRESETS.map((d) => (
+                  <button key={d.label} className="chip" onClick={() => appendText(d.text)}>{d.label}</button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {rows.length > 0 && (
+            <div className="food-items">
+              {rows.map((r, i) => (
+                <ItemRow
+                  key={r.id}
+                  row={r}
+                  index={index}
+                  onPick={() => setPicker(i)}
+                  onGrams={(g) => updateRow(i, { grams: g })}
+                  onRemove={() => removeRow(i)}
+                />
+              ))}
+              <div className="meal-totals">
+                <b>{Math.round(totals.kcal ?? 0)} kcal</b>
+                <span>P {Math.round(totals.prot ?? 0)}g</span>
+                <span>C {Math.round(totals.carb ?? 0)}g</span>
+                <span>F {Math.round(totals.fat ?? 0)}g</span>
+                <span>Fibre {Math.round(totals.fibre ?? 0)}g</span>
+              </div>
+            </div>
+          )}
+
+          {slot === 'lunch' && workLunch && (
+            <label className="toggle"><input type="checkbox" checked={workLunch} onChange={(e) => setWorkLunch(e.target.checked)} /> Catered work lunch (portions are a guess)</label>
+          )}
+
+          <div className="two">
+            <div className="field">
+              <span className="field-label">Date</span>
+              <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+            </div>
+            <div className="field">
+              <span className="field-label">Note</span>
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
+            </div>
+          </div>
+
+          {meal.review && (
+            <div className="review-note">
+              <Icon name="sparkle" size={15} />
+              <div><b>Claude's review</b><p>{meal.review.note}</p></div>
+            </div>
+          )}
+
+          {saveAs === null ? (
+            rows.length > 0 && <button className="btn ghost small save-usual" onClick={() => setSaveAs('')}>Save as a usual meal</button>
+          ) : (
+            <div className="field">
+              <span className="field-label">Name for this usual meal</span>
+              <input value={saveAs} onChange={(e) => setSaveAs(e.target.value)} placeholder="e.g. Usual breakfast" autoFocus />
+            </div>
+          )}
+        </div>
+
+        <div className="sheet-actions">
+          {!isNew && (
+            <button className="btn ghost danger-text" onClick={async () => {
+              if (confirm('Delete this meal?')) {
+                await deleteMeal(meal.id);
+                onClose();
+              }
+            }}>
+              <Icon name="trash" size={16} /> Delete
+            </button>
+          )}
+          <button className="btn primary" disabled={!canSave} onClick={save}>
+            <Icon name="check" size={16} /> Save
+          </button>
+        </div>
+
+        {picker !== null && index && (
+          <FoodPicker
+            index={index}
+            profile={profile}
+            initialQuery={rows[picker]?.foodId ? '' : rows[picker]?.name ?? ''}
+            alternatives={rows[picker]?.alternatives ?? []}
+            onPick={(f) => pickFood(picker, f)}
+            onClose={() => setPicker(null)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ItemRow({ row, index, onPick, onGrams, onRemove }: { row: Row; index: FoodIndex | null; onPick: () => void; onGrams: (g: number) => void; onRemove: () => void }) {
+  const food = row.foodId && index ? index.byId.get(row.foodId) : undefined;
+  const n = itemNutrients(row, index);
+  const unitLabel = food?.liquid ? 'ml' : 'g';
+  const stepUnit = food ? food.units[food.unit] : 0;
+  const step = stepUnit && stepUnit > 1 && stepUnit <= 700 ? stepUnit : Math.max(5, Math.round(row.grams * 0.1 / 5) * 5 || 10);
+  const matched = row.confidence !== 'none';
+  const chips = food ? tagChips(food.tags) : [];
+  const [draft, setDraft] = useState(String(row.grams));
+  useEffect(() => setDraft(String(row.grams)), [row.grams]);
+
+  return (
+    <div className={`food-item conf-${row.confidence} ${row.estimate ? 'is-estimate' : ''}`}>
+      <button className="fi-name" onClick={onPick}>
+        {matched ? (
+          <>
+            <span>{row.name}</span>
+            {row.confidence === 'weak' && <em className="fi-check">check</em>}
+          </>
+        ) : (
+          <span className="fi-unmatched">Not recognised: “{row.name}”. Tap to choose</span>
+        )}
+        {chips.length > 0 && <small>{chips.join(' · ')}</small>}
+      </button>
+      <div className="fi-row">
+        <div className="fi-amt">
+          <button className="icon-btn" aria-label="Less" onClick={() => onGrams(Math.max(0, Math.round(row.grams - step)))}><Icon name="minus" size={14} /></button>
+          <input
+            inputMode="decimal"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={() => {
+              const v = parseFloat(draft);
+              if (Number.isFinite(v) && v >= 0) onGrams(Math.round(v));
+              else setDraft(String(row.grams));
+            }}
+            aria-label={`Amount in ${unitLabel}`}
+          />
+          <span className="fi-unit">{unitLabel}</span>
+          <button className="icon-btn" aria-label="More" onClick={() => onGrams(Math.round(row.grams + step))}><Icon name="plus" size={14} /></button>
+        </div>
+        <span className="fi-kcal">{matched ? `${Math.round(n.kcal ?? 0)} kcal` : ''}</span>
+        <button className="icon-btn danger" aria-label="Remove" onClick={onRemove}><Icon name="x" size={14} /></button>
+      </div>
+    </div>
+  );
+}

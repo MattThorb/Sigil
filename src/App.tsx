@@ -4,17 +4,23 @@ import { db } from './db';
 import { levelFromXp, totalXp } from './xp';
 import { syncNow, useSyncStatus } from './sync';
 import { applyUpdate, useUpdateReady } from './pwa';
-import type { Task } from './types';
+import type { Meal, Task } from './types';
 import WebView from './components/WebView';
 import ListView from './components/ListView';
 import InboxView from './components/InboxView';
 import StatsView from './components/StatsView';
 import CaptureSheet from './components/CaptureSheet';
 import TaskSheet from './components/TaskSheet';
+import FoodView from './components/FoodView';
+import MealSheet from './components/MealSheet';
 import Toasts, { pushToast } from './components/Toasts';
 import { Icon } from './components/Icon';
+import { blankMeal } from './db';
+import { useDietProfile, useFoodIndex, useSavedMeals } from './food/useFood';
+import { todayStr } from './food/analysis';
+import { slotForNow } from './food/presets';
 
-export type View = 'web' | 'list' | 'inbox' | 'stats';
+export type View = 'web' | 'list' | 'inbox' | 'food' | 'stats';
 
 export default function App() {
   const tasks = useLiveQuery(() => db.tasks.filter((t) => !t.deleted).toArray(), [], []);
@@ -28,6 +34,17 @@ export default function App() {
   const [capturing, setCapturing] = useState(false);
   const sync = useSyncStatus();
   const updateReady = useUpdateReady();
+
+  // Diet tracker. The food list only loads once you open the Food tab.
+  const [foodDate, setFoodDate] = useState(todayStr());
+  const [mealSheet, setMealSheet] = useState<{ meal: Meal; isNew: boolean } | null>(null);
+  const [foodUsed, setFoodUsed] = useState(false);
+  const profile = useDietProfile();
+  const savedMeals = useSavedMeals();
+  const food = useFoodIndex(profile, foodUsed);
+  useEffect(() => {
+    if (view === 'food') setFoodUsed(true);
+  }, [view]);
 
   const xp = useMemo(() => totalXp(events), [events]);
   const lvl = levelFromXp(xp);
@@ -64,6 +81,10 @@ export default function App() {
           <span className="xpbar"><span style={{ width: `${lvl.pct * 100}%` }} /></span>
           <span className="xpnum">{lvl.into}/{lvl.need}</span>
         </div>
+        <button className={`inbox-btn ${view === 'inbox' ? 'active' : ''}`} aria-label={`Inbox${inboxCount ? `, ${inboxCount} items` : ''}`} onClick={() => setView('inbox')}>
+          <Icon name="inbox" size={20} />
+          {!!inboxCount && <i className="badge">{inboxCount}</i>}
+        </button>
         <button
           className={`sync-dot s-${sync.state}`}
           aria-label={syncLabel[sync.state]}
@@ -86,19 +107,38 @@ export default function App() {
       )}
 
       <main className="main">
-        {view === 'web' && <WebView tasks={tasks} areas={areas} events={events} level={lvl} name={name} onOpen={openTask} paused={!!openId || !!draft || capturing} />}
+        {view === 'web' && <WebView tasks={tasks} areas={areas} events={events} level={lvl} name={name} onOpen={openTask} paused={!!openId || !!draft || capturing || !!mealSheet} />}
         {view === 'list' && <ListView tasks={tasks} areas={areas} events={events} onOpen={openTask} />}
         {view === 'inbox' && <InboxView tasks={tasks} areas={areas} onOpen={openTask} />}
+        {view === 'food' && (
+          <FoodView
+            date={foodDate}
+            setDate={setFoodDate}
+            index={food.index}
+            indexError={food.error}
+            profile={profile}
+            onOpenMeal={(meal, isNew) => setMealSheet({ meal, isNew })}
+          />
+        )}
         {view === 'stats' && <StatsView tasks={tasks} areas={areas} events={events} xp={xp} level={lvl} name={name} />}
       </main>
 
       <nav className="bottomnav">
         <NavBtn icon="web" label="Web" active={view === 'web'} onClick={() => setView('web')} />
         <NavBtn icon="list" label="List" active={view === 'list'} onClick={() => setView('list')} />
-        <button className="add-btn" aria-label="Add task" onClick={() => setCapturing(true)}>
+        <button
+          className="add-btn"
+          aria-label={view === 'food' ? 'Log food' : 'Add task'}
+          onClick={() => {
+            if (view === 'food') {
+              setFoodUsed(true);
+              setMealSheet({ meal: blankMeal({ date: foodDate, slot: foodDate === todayStr() ? slotForNow() : 'snack' }), isNew: true });
+            } else setCapturing(true);
+          }}
+        >
           <Icon name="plus" size={26} />
         </button>
-        <NavBtn icon="inbox" label="Inbox" badge={inboxCount} active={view === 'inbox'} onClick={() => setView('inbox')} />
+        <NavBtn icon="food" label="Food" active={view === 'food'} onClick={() => setView('food')} />
         <NavBtn icon="stats" label="Stats" active={view === 'stats'} onClick={() => setView('stats')} />
       </nav>
 
@@ -123,6 +163,18 @@ export default function App() {
             setOpenId(null);
             setDraft(null);
           }}
+        />
+      )}
+      {mealSheet && (
+        <MealSheet
+          key={mealSheet.meal.id}
+          meal={mealSheet.meal}
+          isNew={mealSheet.isNew}
+          index={food.index}
+          indexError={food.error}
+          profile={profile}
+          savedMeals={savedMeals}
+          onClose={() => setMealSheet(null)}
         />
       )}
       <Toasts />

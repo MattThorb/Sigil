@@ -3,7 +3,7 @@
  * so it works offline. sync.ts copies changes to/from Cloudflare D1 in the background.
  */
 import Dexie, { type Table } from 'dexie';
-import type { Area, Category, EventType, Setting, SigilEvent, Subtask, Task } from './types';
+import type { Area, Category, CustomFood, EventType, Meal, Setting, SigilEvent, Subtask, Task } from './types';
 import { computeXp, recentCompletions, recurringStatus } from './xp';
 
 class SigilDB extends Dexie {
@@ -12,6 +12,8 @@ class SigilDB extends Dexie {
   settings!: Table<Setting, string>;
   events!: Table<SigilEvent, string>;
   meta!: Table<{ k: string; v: unknown }, string>;
+  meals!: Table<Meal, string>;
+  foods!: Table<CustomFood, string>;
 
   constructor() {
     super('sigil');
@@ -21,6 +23,11 @@ class SigilDB extends Dexie {
       settings: 'id, dirty',
       events: 'id, taskId, type, at, synced',
       meta: 'k',
+    });
+    // v2: diet tracker
+    this.version(2).stores({
+      meals: 'id, date, dirty, updatedAt',
+      foods: 'id, dirty',
     });
   }
 }
@@ -289,4 +296,42 @@ export async function getMeta<T>(k: string, fallback: T): Promise<T> {
 
 export async function setMeta(k: string, v: unknown) {
   await db.meta.put({ k, v });
+}
+
+// ---------- food ----------
+
+export function blankMeal(partial: Partial<Meal> = {}): Meal {
+  const now = Date.now();
+  return {
+    id: uid(),
+    date: '',
+    slot: 'snack',
+    text: '',
+    items: [],
+    note: '',
+    workLunch: false,
+    review: null,
+    createdAt: now,
+    updatedAt: now,
+    deleted: false,
+    dirty: 1,
+    ...partial,
+  };
+}
+
+export async function saveMeal(meal: Meal) {
+  await db.meals.put({ ...meal, updatedAt: Date.now(), dirty: 1 });
+  changed();
+}
+
+export async function deleteMeal(id: string) {
+  const m = await db.meals.get(id);
+  if (!m) return;
+  await db.meals.put({ ...m, deleted: true, updatedAt: Date.now(), dirty: 1 });
+  changed();
+}
+
+export async function saveFood(food: CustomFood) {
+  await db.foods.put({ ...food, updatedAt: Date.now(), dirty: 1 });
+  changed();
 }
