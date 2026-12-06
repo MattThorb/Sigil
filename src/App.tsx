@@ -43,7 +43,7 @@ export default function App() {
   const savedMeals = useSavedMeals();
   const food = useFoodIndex(profile, foodUsed);
   useEffect(() => {
-    if (view === 'food') setFoodUsed(true);
+    if (view === 'food' || view === 'stats') setFoodUsed(true);
   }, [view]);
 
   const xp = useMemo(() => totalXp(events), [events]);
@@ -121,7 +121,7 @@ export default function App() {
             onOpenMeal={(meal, isNew) => setMealSheet({ meal, isNew })}
           />
         )}
-        {view === 'stats' && <StatsView tasks={tasks} areas={areas} events={events} xp={xp} level={lvl} name={name} />}
+        {view === 'stats' && <StatsView tasks={tasks} areas={areas} events={events} xp={xp} level={lvl} name={name} foodIndex={food.index} profile={profile} />}
       </main>
 
       <nav className="bottomnav">

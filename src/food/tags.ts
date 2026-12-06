@@ -41,6 +41,8 @@ const GARLIC_ONION = /garlic|onion|shallot|leek|chive|spring onion|bhaji|pakora|
 const CHEESE = /cheese|cheddar|mozzarella|parmesan|feta|halloumi|brie|stilton|camembert|gouda|edam|paneer|ricotta|mascarpone|cheesecake/i;
 const RAW_OK = /fruit|salad|lettuce|cucumber|tomato|apple|banana|pear|berr|grape|orange|kiwi|mango|melon|pineapple|avocado|carrot|celery|pepper|radish|spinach|watercress|rocket|herb|sprouts, alfalfa|nuts|seeds|olive|smoked/i;
 const JUICE = /juice|smoothie/i;
+const DRINK_WORDS = /\b(water|tea|coffee|squash|cola|lemonade|tonic|juice|smoothie)\b|soya milk|milk, soya/;
+const NOT_A_DRINK = /powder|undiluted|granules|leaves|beans|chestnut|cress|melon|\bin (?:unsalted |salted )?water|canned in (?:water|juice)|made (?:up )?with|cake|biscuit|loaf|cookie|jelly|ice cream|lolly|lollies|sauce|marinade|dressing|bread|squash, (?:acorn|butternut|spaghetti)/;
 
 /** Work out tags from a CoFID group code (may be '') and a name. lactoseG is per 100 g if known. */
 export function inferTags(name: string, group: string, lactoseG?: number | null, alcoholG?: number | null): number {
@@ -73,7 +75,8 @@ export function inferTags(name: string, group: string, lactoseG?: number | null,
   if (/^DR/.test(g) || /vegetable|salad|ratatouille|stir-fried with/.test(n) && /^(MR|DR|WA|AT)/.test(g)) t |= TAG.someVeg;
 
   // Fluids: non-alcoholic drinks, plus drinks in general for the alcohol groups (handled separately).
-  if (/^P/.test(g) || /^B[A-C]/.test(g) || /^FC/.test(g) || /water|tea|coffee|squash|cola|lemonade|tonic|juice|smoothie|soya milk|milk, soya/.test(n) && !/powder|undiluted|granules|leaves|beans|chestnut|cress|melon/.test(n)) {
+  // Whole words only: "chocolate" contains "cola", "steak" and "steamed" contain "tea", and "boiled in water" isn't a drink.
+  if (/^P/.test(g) || /^B[A-C]/.test(g) || /^FC/.test(g) || DRINK_WORDS.test(n) && !NOT_A_DRINK.test(n)) {
     if (!(t & TAG.alcohol)) t |= TAG.drink;
   }
   return t;

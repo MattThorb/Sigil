@@ -109,7 +109,7 @@ XP = (2 + min(est, 240)/10) × importance × (1 + waiting + combo + streak) + pu
 - `InboxView` (opened from the tray icon in the top bar, with a count badge): the holding area for uncategorised quick captures. Each item shows a suggested category and area with Accept (and "Accept all"). Suggestions come from `src/suggest.ts`: a built-in UK word list plus learning from Matt's filed tasks. Offline, computed live, nothing stored.
 - `CaptureSheet`: quick capture with shortcuts.
 - `TaskSheet`: full editor with a sticky header and close button, swipe-down to close, history, timer, subtasks.
-- `FoodView`: the diet tracker (see below). The bottom nav is Web, List, +, Food, Stats; + opens the meal sheet when on the Food tab, otherwise quick capture.
+- `FoodView`: the diet tracker (see below), with a Day/Week switch. Day: `NutrientWheel` (12 segments from `src/food/wheel.ts`, each filling towards its daily target, green with a dot when hit; kcal in the centre ring), tap a segment for details. Week (`FoodWeek`): wheel of the average logged day, a Mon–Sun strip of mini wheels, and "on track / low on most days". `StatsView` has a Food section (`FoodStats`): streaks, a 4-week targets calendar, average day, and alcohol units per week. The bottom nav is Web, List, +, Food, Stats; + opens the meal sheet when on the Food tab, otherwise quick capture.
 - `MealSheet`, `FoodPicker`, `CustomFoodSheet`, `DietSettings`: log a meal, pick a food, add a food from a packet label, edit the diet profile.
 - `StatsView`: level, metrics, 16-week heatmap, Keystones by tier, spend, area editor, CSV export, sync status.
 
@@ -133,7 +133,9 @@ XP = (2 + min(est, 240)/10) × importance × (1 + waiting + combo + streak) + pu
 - **Daily vitamin:** the tick box on the Food view saves a meal with slot `supplement` (food id from `dietProfile.supplementId`, default `boots-az`). It adds vitamins and minerals only, and isn't counted as a meal. Supplement values are stored per 100 g as 100 × one tablet, with 1 tablet = 1 g.
 - **Editing a record in D1 by hand** (as Claude did for the first breakfast): `UPDATE meta SET v = v + 1 WHERE k = 'rev';` then update the record with `rev = (SELECT v FROM meta WHERE k = 'rev')` and `updated_at`/`data.updatedAt` set to now, so devices pull it and last-write-wins accepts it.
 - **Claude review (planned, Phase 3):** a `/food-review` skill will pull unreviewed meals from D1, refine the items and write a `review` note. Clear `review` when the items change.
-- **Alcohol:** track units and suggest water; never penalise. Any food XP must be positive only and never reward eating less.
+- **Alcohol:** track units and suggest water; never penalise.
+- **No XP for food.** Matt wants XP kept for tasks only (decided 6 Dec 2026).
+- **Tags are worked out from names** (`src/food/tags.ts`). Match whole words: "chocolate" contains "cola" and "steak" contains "tea", which once made them count as drinks.
 
 ## Commands
 ```
@@ -153,7 +155,7 @@ To change the database schema, add a new numbered file such as `migrations/0002_
 - iOS: inputs must stay at 16px or larger (or Safari zooms in), and grid columns need `minmax(0,1fr)` so date inputs don't overflow. Respect `env(safe-area-inset-*)`.
 
 ## Roadmap
-- **Diet tracker:** Phase 1 (foundation) is done. Next: Phase 2 visuals (daily nutrient wheel, weekly view, Stats, small XP for logging, protein, fibre, 5 a day and water), Phase 3 the `/food-review` Claude skill, Phase 4 optional Open Food Facts search.
+- **Diet tracker:** Phases 1 (foundation) and 2 (wheel, week view, Stats) are done. Next: Phase 3 the `/food-review` Claude skill, Phase 4 optional Open Food Facts search.
 - **Phase 2:** rewards shop with real-life rewards as placeholders, spending points (not XP); deeper stats.
 - **Phase 3:** push reminders on iPhone. Needs a separate Cloudflare Worker on a cron schedule (Pages can't run timed jobs), plus Web Push.
 - **Ideas mentioned:** photos on Keystone completion (would need R2 storage).

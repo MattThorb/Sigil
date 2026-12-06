@@ -6,11 +6,15 @@ import type { FoodIndex } from '../food/foods';
 import {
   addDays, adviceForDay, friendlyDate, itemNutrients, summarizeDay, summarizeWeek, sumItems, todayStr, weekStart,
 } from '../food/analysis';
-import { NUTRIENTS, dailyTargets, fmtNutrient, WEEKLY_UNITS } from '../food/nutrients';
+import { NUTRIENT, dailyTargets, fmtNutrient, WEEKLY_UNITS } from '../food/nutrients';
+import { dayWheel, spokesFor } from '../food/wheel';
 import { SLOTS } from '../food/presets';
 import DietSettings from './DietSettings';
 import CustomFoodSheet from './CustomFoodSheet';
 import { Icon } from './Icon';
+import NutrientWheel, { WheelCaption } from './NutrientWheel';
+import { Bar, NutrientTable } from './NutrientBits';
+import FoodWeek from './FoodWeek';
 
 interface Props {
   date: string;
@@ -27,6 +31,8 @@ const isWaterOnly = (m: Meal) => m.slot === 'drinks' && m.items.length > 0 && m.
 export default function FoodView({ date, setDate, index, indexError, profile, savedMeals, onOpenMeal }: Props) {
   const [settings, setSettings] = useState(false);
   const [addingFood, setAddingFood] = useState(false);
+  const [mode, setMode] = useState<'day' | 'week'>('day');
+  const [sel, setSel] = useState<string | null>(null);
   const start = weekStart(date);
   const end = addDays(start, 6);
   const meals = useLiveQuery(
@@ -35,8 +41,10 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
     [] as Meal[],
   );
 
-  const targets = dailyTargets(profile);
+  const targets = useMemo(() => dailyTargets(profile), [profile]);
   const day = useMemo(() => summarizeDay(date, meals, index), [date, meals, index]);
+  const daySpokes = useMemo(() => spokesFor(dayWheel(day), targets), [day, targets]);
+  const today = todayStr();
   const week = useMemo(() => summarizeWeek(date, meals, index), [date, meals, index]);
   const hour = date === todayStr() ? new Date().getHours() + new Date().getMinutes() / 60 : date < todayStr() ? 24 : 7;
   const advice = useMemo(() => adviceForDay(day, week, profile, index, hour), [day, week, profile, index, hour]);
@@ -77,22 +85,37 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
   return (
     <div className="page food">
       <div className="date-nav">
-        <button className="icon-btn" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}><Icon name="left" size={20} /></button>
-        <button className="date-label" onClick={() => setDate(todayStr())}>{friendlyDate(date)}</button>
-        <button className="icon-btn" aria-label="Next day" onClick={() => setDate(addDays(date, 1))} disabled={date >= todayStr()}><Icon name="right" size={20} /></button>
+        {mode === 'day' ? (
+          <>
+            <button className="icon-btn" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}><Icon name="left" size={20} /></button>
+            <button className="date-label" onClick={() => setDate(today)}>{friendlyDate(date)}</button>
+            <button className="icon-btn" aria-label="Next day" onClick={() => setDate(addDays(date, 1))} disabled={date >= today}><Icon name="right" size={20} /></button>
+          </>
+        ) : (
+          <>
+            <button className="icon-btn" aria-label="Previous week" onClick={() => setDate(addDays(date, -7))}><Icon name="left" size={20} /></button>
+            <button className="date-label" onClick={() => setDate(today)}>{weekLabel(start, end, today)}</button>
+            <button className="icon-btn" aria-label="Next week" onClick={() => setDate(addDays(date, 7) > today ? today : addDays(date, 7))} disabled={end >= today}><Icon name="right" size={20} /></button>
+          </>
+        )}
+      </div>
+      <div className="seg-buttons food-mode" role="tablist">
+        <button role="tab" aria-selected={mode === 'day'} className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>Day</button>
+        <button role="tab" aria-selected={mode === 'week'} className={mode === 'week' ? 'on' : ''} onClick={() => setMode('week')}>Week</button>
       </div>
 
+      {mode === 'week' ? (
+        <FoodWeek week={week} targets={targets} profile={profile} today={today} selected={sel} onSelect={setSel} onPickDay={(d) => { setDate(d); setMode('day'); }} />
+      ) : (<>
       <div className="food-summary">
-        <div className="energy">
-          <div className="energy-num"><b>{Math.round(day.totals.kcal ?? 0).toLocaleString('en-GB')}</b> / {targets.kcal.toLocaleString('en-GB')} kcal</div>
-          <Bar value={day.totals.kcal ?? 0} target={targets.kcal} kind="target" big />
-        </div>
+        <NutrientWheel spokes={daySpokes} kcal={day.totals.kcal ?? 0} kcalTarget={targets.kcal} selected={sel} onSelect={setSel} />
+        <WheelCaption spokes={daySpokes} selected={sel} />
         <div className="macro-grid">
-          {(['prot', 'carb', 'fat', 'fibre'] as const).map((k) => (
+          {(['carb', 'fat', 'sugar', 'salt'] as const).map((k) => (
             <div key={k} className="macro">
-              <span className="macro-label">{NUTRIENTS.find((n) => n.key === k)!.label}</span>
-              <span className="macro-num">{Math.round(day.totals[k] ?? 0)}<small>/{targets[k]}g</small></span>
-              <Bar value={day.totals[k] ?? 0} target={targets[k]} kind="target" />
+              <span className="macro-label">{NUTRIENT[k].label}{NUTRIENT[k].kind === 'limit' ? <small> limit</small> : null}</span>
+              <span className="macro-num">{fmtNutrient(k, day.totals[k] ?? 0).replace(/ g$/, '')}<small>/{fmtNutrient(k, targets[k])}</small></span>
+              <Bar value={day.totals[k] ?? 0} target={targets[k]} kind={NUTRIENT[k].kind} />
             </div>
           ))}
         </div>
@@ -162,22 +185,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
         );
       })}
 
-      <details className="nutri-details">
-        <summary>All nutrients</summary>
-        {(['macro', 'mineral', 'vitamin'] as const).map((g) => (
-          <div key={g} className="nutri-group">
-            <div className="nutri-group-title">{g === 'macro' ? 'Macros' : g === 'mineral' ? 'Minerals' : 'Vitamins'}</div>
-            {NUTRIENTS.filter((n) => n.group === g).map((n) => (
-              <div key={n.key} className="nutri-row" title={n.hint}>
-                <span className="nr-label">{n.label}{n.kind === 'limit' ? <small> limit</small> : null}</span>
-                <span className="nr-num">{fmtNutrient(n.key, day.totals[n.key] ?? 0)} <small>/ {fmtNutrient(n.key, targets[n.key])}</small></span>
-                <Bar value={day.totals[n.key] ?? 0} target={targets[n.key]} kind={n.kind} />
-              </div>
-            ))}
-          </div>
-        ))}
-        <p className="hint">Values for some foods are missing a few micronutrients, so treat small numbers as a rough guide.</p>
-      </details>
+      <NutrientTable totals={day.totals} targets={targets} title="All nutrients" />
 
       <div className="week-line">
         <span>This week</span>
@@ -185,6 +193,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
         <span>{week.glutenMeals} of ~{profile.prefs.glutenPerWeek} gluten meals</span>
         <span>{Math.round(week.units * 10) / 10} of {WEEKLY_UNITS} units</span>
       </div>
+      </>)}
 
       <div className="btn-row food-tools">
         <button className="btn ghost" onClick={() => setSettings(true)}><Icon name="gear" size={16} /> Diet settings</button>
@@ -198,15 +207,6 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
   );
 }
 
-function Bar({ value, target, kind, big }: { value: number; target: number; kind: 'target' | 'limit' | 'info'; big?: boolean }) {
-  const pct = target > 0 ? value / target : 0;
-  const cls = kind === 'limit' ? (pct > 1 ? 'over' : pct > 0.85 ? 'near' : 'ok') : pct >= 1 ? 'hit' : '';
-  return (
-    <span className={`nbar ${big ? 'big' : ''} ${kind} ${cls}`}>
-      <span style={{ width: `${Math.min(1, pct) * 100}%` }} />
-    </span>
-  );
-}
 
 function MealCard({ meal, index, onOpen }: { meal: Meal; index: FoodIndex | null; onOpen: () => void }) {
   const total = sumItems(meal.items, index);
@@ -249,4 +249,12 @@ function WaterRow({ meal, profile, onOpen }: { meal: Meal; profile: DietProfile;
       <span className="water-ml">{(ml / 1000).toFixed(2)} L</span>
     </div>
   );
+}
+
+/** "This week", "Last week" or "24 Nov – 30 Nov". */
+function weekLabel(start: string, end: string, today: string): string {
+  if (today >= start && today <= end) return 'This week';
+  if (addDays(today, -7) >= start && addDays(today, -7) <= end) return 'Last week';
+  const f = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `${f(start)} – ${f(end)}`;
 }
