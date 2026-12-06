@@ -6,6 +6,7 @@ import type { FoodIndex } from '../food/foods';
 import { addDays, friendlyDate, summarizeDay, todayStr, weekStart, type DaySummary } from '../food/analysis';
 import { dailyTargets, WEEKLY_UNITS } from '../food/nutrients';
 import { dayWheel, hitCount, spokesFor, SPOKE_COUNT } from '../food/wheel';
+import TrendChart, { type TrendPoint } from './TrendChart';
 
 interface Props { index: FoodIndex | null; profile: DietProfile }
 
@@ -76,7 +77,23 @@ export default function FoodStats({ index, profile }: Props) {
       return { start, units };
     });
 
+    // Trends: the last 28 days, each with its 7-day average (over the days logged).
+    const TREND_DAYS = 28;
+    const trendDays = Array.from({ length: TREND_DAYS + 6 }, (_, i) => dayOf(addDays(today, i - TREND_DAYS - 5)));
+    const trend = (f: (d: DaySummary) => number): TrendPoint[] =>
+      trendDays.slice(6).map((d, i) => {
+        const win = trendDays.slice(i, i + 7).filter((x) => x.mealCount > 0);
+        return { date: d.date, value: d.mealCount > 0 ? f(d) : null, avg: win.length ? win.reduce((s, x) => s + f(x), 0) / win.length : null };
+      });
+    const trends = {
+      kcal: trend((d) => d.totals.kcal ?? 0),
+      prot: trend((d) => d.totals.prot ?? 0),
+      fibre: trend((d) => d.totals.fibre ?? 0),
+      water: trend((d) => d.fluidsMl / 1000),
+    };
+
     return {
+      trends,
       logStreak, vitStreak, cells, loggedIn28, recentDays: recent.length,
       kcal: avg((d) => d.totals.kcal ?? 0), prot: avg((d) => d.totals.prot ?? 0), fibre: avg((d) => d.totals.fibre ?? 0),
       water: avg((d) => d.fluidsMl), fiveADay: avg((d) => d.fiveADay), weeks,
@@ -130,6 +147,19 @@ export default function FoodStats({ index, profile }: Props) {
             <Avg label="5 a day" value={stats.fiveADay.toFixed(1)} unit="" target={5} raw={stats.fiveADay} />
           </div>
         )}
+      </div>
+
+      <div className="fs-block">
+        <div className="fs-title">Trends, last 4 weeks</div>
+        <TrendChart title="Energy" unit="kcal" target={targets.kcal} points={stats.trends.kcal} hitAbove={false} />
+        <TrendChart title="Protein" unit="g" target={targets.prot} points={stats.trends.prot} />
+        <TrendChart title="Fibre" unit="g" target={targets.fibre} points={stats.trends.fibre} />
+        <TrendChart title="Water and drinks" unit="L" target={2} decimals={1} points={stats.trends.water} />
+        <div className="fs-legend trend-legend">
+          <span><i className="tl-dot" /> a logged day</span>
+          <span><i className="tl-line" /> 7-day average</span>
+          <span><i className="tl-target" /> target</span>
+        </div>
       </div>
 
       <div className="fs-block">

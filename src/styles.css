@@ -753,3 +753,59 @@ html.kb-open .scanner { top: var(--vv-top, 0px); bottom: auto; height: var(--vv-
 .ng-sources b { color: var(--gold); }
 .ng-warn { border-color: #5a3e18; background: #221809; color: #ecd2a4; font-size: 13px; }
 .ng-foot { margin-top: 18px; line-height: 1.5; }
+
+/* ---------- meal cards: name only, tap to see what's in it ---------- */
+.meal-card { display: block; padding: 0; cursor: default; }
+.meal-card:hover { transform: none; }
+.mc-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px; text-align: left; color: var(--text); }
+.mc-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.mc-name { font-weight: 550; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-title .attn-pill, .mc-title .review-pill { flex: none; }
+.mc-head > svg { flex: none; color: var(--faint); transition: transform .2s; }
+.meal-card.open .mc-head > svg { transform: rotate(180deg); }
+.meal-card.open .mc-name { white-space: normal; }
+.mc-body { padding: 0 12px 12px; animation: fade .2s ease; }
+.mc-body .meal-items { margin-top: 0; gap: 0; border-top: 1px solid var(--line); }
+.mi-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.mi-name { color: var(--text); font-size: 13.5px; }
+.mi-amt { grid-column: 1; font-size: 12px; color: var(--muted); }
+.mi-kcal { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12.5px; }
+.mi-row.unmatched .mi-name, .mi-row.unmatched .mi-kcal { color: #e8b46a; }
+.mc-note { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.mc-review { margin: 8px 0 0; font-size: 12.5px; color: #cfeab0; line-height: 1.45; }
+.mc-review svg { vertical-align: -1px; }
+.mc-edit { margin-top: 10px; }
+
+/* Open Food Facts search in the food picker */
+.off-block { padding: 6px 0 4px; }
+.off-btn { width: 100%; justify-content: center; margin: 6px 0; }
+.off-msg { padding: 6px 4px; }
+
+/* trend charts (Stats → Food) */
+.trend { margin-top: 12px; }
+.trend-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.trend-title { color: var(--text); font-weight: 600; }
+.trend-now { color: var(--muted); font-variant-numeric: tabular-nums; }
+.trend-now b { color: var(--text); }
+.trend-now small { color: var(--faint); font-size: 11.5px; }
+.trend-plot { position: relative; margin-top: 4px; }
+.trend-plot svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.trend-base { stroke: var(--line2); stroke-width: 1; }
+.trend-target { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; opacity: .7; }
+.trend-tlabel, .trend-xlabel { font-size: 9.5px; fill: var(--faint); }
+.trend-dot { fill: var(--gold-soft); stroke: var(--panel); stroke-width: 1.5; }
+.trend-dot.hit { fill: var(--green); }
+.trend-line { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.trend-cross { stroke: var(--line2); stroke-width: 1; }
+.trend-avg-dot { fill: var(--gold); stroke: var(--panel); stroke-width: 2; }
+.trend-hit { fill: transparent; cursor: crosshair; }
+.trend-tip { position: absolute; top: -6px; transform: translate(-50%, -100%); background: var(--panel2); border: 1px solid var(--line2); border-radius: 8px; padding: 5px 8px; font-size: 12px; display: grid; gap: 1px; white-space: nowrap; pointer-events: none; z-index: 2; box-shadow: 0 6px 16px rgba(0, 0, 0, .45); }
+.trend-tip { transform: translate(-15%, -100%); }
+.trend-tip.left { transform: translate(-85%, -100%); }
+.trend-tip b { font-weight: 650; }
+.trend-tip span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.trend-legend { margin-top: 10px; gap: 4px 14px; flex-wrap: wrap; }
+.trend-legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+.tl-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold-soft); }
+.tl-line { width: 16px; height: 2px; background: var(--gold); border-radius: 1px; }
+.tl-target { width: 16px; border-top: 1px dashed var(--muted); }

@@ -58,6 +58,7 @@ export default function MealSheet({ meal, isNew, preset, index, indexError, prof
   const [scanMsg, setScanMsg] = useState<{ text: string; busy?: boolean } | null>(null);
   const [labelScan, setLabelScan] = useState<{ barcode: string; name: string; intro: string } | null>(null);
   const overrides = useRef<Record<string, MealItem>>({});
+  const appliedSaved = useRef<SavedMeal | null>(null);
   const parsedText = useRef(meal.text);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const swipeStart = useRef<number | null>(null);
@@ -175,6 +176,7 @@ export default function MealSheet({ meal, isNew, preset, index, indexError, prof
   };
 
   const applySaved = (s: SavedMeal) => {
+    appliedSaved.current = s;
     const k = keysFor(s.items);
     s.items.forEach((it, i) => (overrides.current[k[i]] = { ...it, id: uid() }));
     parsedText.current = s.text;
@@ -209,12 +211,16 @@ export default function MealSheet({ meal, isNew, preset, index, indexError, prof
       return onClose();
     }
     const items: MealItem[] = rows.map((r) => ({ ...toMealItem(r), ...(workLunch ? { estimate: true } : {}) }));
+    // Keep a usual meal's name while the text is still what it logged; typed changes make it an ordinary meal.
+    const usual = appliedSaved.current;
+    const name = saveAs?.trim() || (usual && text.trim() === usual.text.trim() ? usual.name : text.trim() === meal.text.trim() ? meal.name : undefined);
     const changedItems = JSON.stringify(items.map((i) => [i.foodId, i.grams, i.per100])) !== JSON.stringify(meal.items.map((i) => [i.foodId, i.grams, i.per100]));
     await saveMeal({
       ...meal,
       slot,
       date,
       text: text.trim(),
+      name,
       items,
       note: note.trim(),
       workLunch,

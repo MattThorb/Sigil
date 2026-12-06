@@ -25,6 +25,8 @@ export interface Food {
   combo?: CatalogueEntry['combo'];
   /** Show the word that was typed ("Gin") rather than the food's name */
   nameFromAlias?: boolean;
+  /** Your foods (scans, labels): vitamins and minerals the label didn't give, borrowed from the closest CoFID food */
+  filled?: { from: string; keys: string[] };
   // search data
   tokens: string[];
   firstTokens: Set<string>;
@@ -47,7 +49,7 @@ const STOP = new Set(['of', 'a', 'an', 'the', 'with', 'and', 'in', 'some', 'my',
 const TOKEN_SYN: Record<string, string[]> = {
   yoghurt: ['yogurt'], soy: ['soya'], chickpea: ['chick', 'pea'], chickpeas: ['chick', 'pea'], gf: ['gluten', 'free'],
   houmous: ['hummus'], humous: ['hummus'], chilli: ['chili'], whisky: ['whiskey'], veg: ['vegetable'], veggie: ['vegetable'],
-  spuds: ['potato'], fillet: ['fillet'], rose: ['rose'], 'rosé': ['rose'],
+  spuds: ['potato'], beanz: ['baked', 'bean'], fillet: ['fillet'], rose: ['rose'], 'rosé': ['rose'],
 };
 
 export function singular(t: string): string {
@@ -218,9 +220,18 @@ export async function buildIndex(custom: CustomFood[], profile: DietProfile): Pr
     byId.set(f.id, f);
   }
 
+  const cofid = foods.filter((f) => f.source === 'cofid');
+  const cofidWords = new Set(cofid.flatMap((f) => f.tokens));
+  const cofidIndex: FoodIndex = { foods: cofid, byId, aliasMap: new Map(), source: data.source };
   for (const c of custom) {
     if (c.deleted) continue;
     const f = customToFood(c);
+    const fill = fillMissing(f, cofidIndex, cofidWords);
+    if (fill) {
+      f.per100 = { ...fill.from.per100, ...f.per100 };
+      for (const k of Object.keys(f.per100)) if (!FILL_KEYS.includes(k) && c.per100[k] === undefined) delete f.per100[k];
+      f.filled = { from: fill.from.name, keys: fill.keys };
+    }
     foods.push(f);
     byId.set(f.id, f);
   }
@@ -235,6 +246,44 @@ export async function buildIndex(custom: CustomFood[], profile: DietProfile): Pr
   if (milk) aliasMap.set('milk', milk);
 
   return { foods, byId, aliasMap, source: data.source };
+}
+
+// ---------- filling gaps in your foods ----------
+
+/** What a label or Open Food Facts usually leaves out, and CoFID has. Never energy, macros or salt: those come from the packet. */
+const FILL_KEYS = ['fibre', 'omega3', 'potassium', 'calcium', 'magnesium', 'iron', 'zinc', 'iodine', 'selenium', 'vitA', 'vitC', 'vitD', 'folate', 'b12'];
+
+/** Label words that say nothing about what the food is ("GF", "made without wheat", "reduced fat"). */
+const FILL_SKIP = new Set(['free', 'gluten', 'made', 'without', 'wheat', 'lactose', 'dairy', 'reduced', 'low', 'fat', 'sugar', 'salt', 'no', 'added', 'organic', 'british', 'fresh', 'finest', 'extra', 'light', 'lighter', 'large', 'small', 'mini', 'pack']);
+
+const close = (a: number | undefined, b: number | undefined, abs: number, rel: number) =>
+  a === undefined || b === undefined || Math.abs(a - b) <= Math.max(abs, rel * Math.max(a, b));
+
+/**
+ * The closest CoFID food to one of yours, used to estimate the vitamins and minerals its label didn't list.
+ * Only words CoFID knows are searched (so brand names drop out), and the match must look like the same kind of food:
+ * liquid or not, and similar energy, protein and fat. No good match: nothing is filled.
+ */
+function fillMissing(f: Food, cofid: FoodIndex, words: Set<string>): { from: Food; keys: string[] } | null {
+  const missing = FILL_KEYS.filter((k) => f.per100[k] === undefined);
+  if (missing.length < 3 || f.per100.kcal === undefined) return null;
+  const query = normPhrase(f.name).split(' ').filter((w) => words.has(w) && !FILL_SKIP.has(w)).join(' ');
+  if (!query) return null;
+  let best = null as { from: Food; keys: string[]; score: number } | null;
+  for (const h of searchFoods(cofid, query, { limit: 12 })) {
+    const c = h.food;
+    if (c.liquid !== f.liquid) continue;
+    // Partial matches ("wholegrain crackers" → "Cream crackers") are fine when the nutrition lines up below.
+    if (h.score <= 0) continue;
+    const p = f.per100;
+    const q = c.per100;
+    if (!close(p.kcal, q.kcal, 40, 0.35) || !close(p.prot, q.prot, 3, 0.5) || !close(p.fat, q.fat, 3, 0.6)) continue;
+    const keys = missing.filter((k) => q[k] !== undefined);
+    if (!keys.length) continue;
+    // Among about-equally good matches, take the one with the fullest data.
+    if (!best || (h.score >= best.score - 6 && keys.length > best.keys.length)) best = { from: c, keys, score: best?.score ?? h.score };
+  }
+  return best ? { from: best.from, keys: best.keys } : null;
 }
 
 // ---------- search ----------

@@ -87,6 +87,8 @@ export interface Meal {
   slot: MealSlot;
   /** Original text as typed */
   text: string;
+  /** The usual meal's name when it was logged from one ("Chicken & Rice"); shown instead of the text */
+  name?: string;
   items: MealItem[];
   note: string;
   /** Catered work lunch (portions are a guess) */

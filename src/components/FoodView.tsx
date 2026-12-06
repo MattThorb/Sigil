@@ -16,6 +16,7 @@ import { Icon } from './Icon';
 import NutrientWheel, { GuideButton, WheelCaption } from './NutrientWheel';
 import NutrientGuide from './NutrientGuide';
 import { Bar, NutrientTable } from './NutrientBits';
+import { describeAmount } from '../food/units';
 import FoodWeek from './FoodWeek';
 
 interface Props {
@@ -83,7 +84,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
 
   // One tap logs a usual meal as it was saved (fresh item ids, so it's its own meal).
   const logSaved = (s: SavedMeal, slot: MealSlot) =>
-    saveMeal(blankMeal({ date, slot, text: s.text || s.name, items: s.items.map((it) => ({ ...it, id: uid() })) }));
+    saveMeal(blankMeal({ date, slot, text: s.text || s.name, name: s.name, items: s.items.map((it) => ({ ...it, id: uid() })) }));
 
   const newMeal = (slot: MealSlot) => onOpenMeal(blankMeal({ date, slot }), true);
 
@@ -170,7 +171,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
               <button className="meal-empty" onClick={() => newMeal(s.id)}>Add {s.label.toLowerCase()}</button>
             ) : (
               <div className="rows">
-                {list.map((m) => (isWaterOnly(m) ? <WaterRow key={m.id} meal={m} profile={profile} onOpen={() => onOpenMeal(m, false)} /> : <MealCard key={m.id} meal={m} index={index} onOpen={() => onOpenMeal(m, false)} />))}
+                {list.map((m) => (isWaterOnly(m) ? <WaterRow key={m.id} meal={m} profile={profile} onOpen={() => onOpenMeal(m, false)} /> : <MealCard key={m.id} meal={m} index={index} title={mealTitle(m, savedMeals)} onOpen={() => onOpenMeal(m, false)} />))}
               </div>
             )}
             {usual.length > 0 && (
@@ -261,30 +262,60 @@ function ClaudeNote() {
   );
 }
 
-function MealCard({ meal, index, onOpen }: { meal: Meal; index: FoodIndex | null; onOpen: () => void }) {
+/** Capitalise the first letter: "chicken breast" → "Chicken breast". */
+const cap = (t: string) => t.replace(/^\s*\p{Ll}/u, (c) => c.toUpperCase());
+
+/**
+ * The name a meal shows by: the usual meal it was logged from, or what was typed, with each food capitalised
+ * ("choco pops, soya milk" → "Choco pops, Soya milk").
+ */
+function mealTitle(m: Meal, saved: SavedMeal[]): string {
+  if (m.name) return m.name;
+  const usual = saved.find((s) => s.slot === m.slot && s.text && s.text.trim() === m.text.trim());
+  if (usual) return usual.name;
+  const text = m.text.trim() || m.items.map((i) => i.name).join(', ');
+  return text.split(/(,\s*|\s+(?:and|with|\+|&)\s+)/).map((part, i) => (i % 2 ? part : cap(part))).join('');
+}
+
+/** A logged meal: just its name and calories; tap to see what's in it, with Edit to change it. */
+function MealCard({ meal, index, title, onOpen }: { meal: Meal; index: FoodIndex | null; title: string; onOpen: () => void }) {
+  const [open, setOpen] = useState(false);
   const total = sumItems(meal.items, index);
   const unmatched = meal.items.filter((i) => !i.foodId && !i.per100).length;
   return (
-    <div className={`row meal-card ${unmatched ? 'attn' : ''}`} onClick={onOpen}>
-      <div className="row-main">
-        <div className="row-title">
-          {meal.text || meal.items.map((i) => i.name).join(', ')}
+    <div className={`row meal-card ${unmatched ? 'attn' : ''} ${open ? 'open' : ''}`}>
+      <button className="mc-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <span className="mc-title">
+          <span className="mc-name">{title}</span>
           {meal.workLunch && <span className="attn-pill">Work lunch</span>}
-          {meal.review && <span className="review-pill"><Icon name="sparkle" size={11} /> Reviewed</span>}
+          {unmatched > 0 && <span className="attn-pill">{unmatched} not recognised</span>}
+          {meal.review && <span className="review-pill" title="Checked by Claude" aria-label="Checked by Claude"><Icon name="sparkle" size={11} /></span>}
+        </span>
+        <span className="xp-pill kcal-pill">{Math.round(total.kcal ?? 0)}</span>
+        <Icon name="down" size={16} />
+      </button>
+      {open && (
+        <div className="mc-body">
+          <div className="meal-items">
+            {meal.items.map((it) => {
+              const food = index?.byId.get(it.foodId ?? '');
+              const n = itemNutrients(it, index);
+              const matched = it.foodId || it.per100;
+              const amount = food ? describeAmount(food, it.grams) : '';
+              return (
+                <div key={it.id} className={`mi-row ${matched ? '' : 'unmatched'}`}>
+                  <span className="mi-name">{cap(it.name)}</span>
+                  <span className="mi-amt">{amount ? `${amount} · ` : ''}{it.grams}{food?.liquid ? 'ml' : 'g'}</span>
+                  <span className="mi-kcal">{matched ? Math.round(n.kcal ?? 0) : 'not recognised'}</span>
+                </div>
+              );
+            })}
+          </div>
+          {meal.note && <p className="mc-note">{meal.note}</p>}
+          {meal.review?.note && <p className="mc-review"><Icon name="sparkle" size={12} /> {meal.review.note}</p>}
+          <button className="btn ghost small mc-edit" onClick={onOpen}><Icon name="edit" size={14} /> Edit meal</button>
         </div>
-        <div className="meal-items">
-          {meal.items.map((it) => {
-            const n = itemNutrients(it, index);
-            const matched = it.foodId || it.per100;
-            return (
-              <span key={it.id} className={matched ? '' : 'unmatched'}>
-                {it.name} · {it.grams}{index?.byId.get(it.foodId ?? '')?.liquid ? 'ml' : 'g'}{matched ? ` · ${Math.round(n.kcal ?? 0)}` : ' · not recognised'}
-              </span>
-            );
-          })}
-        </div>
-      </div>
-      <span className="xp-pill kcal-pill">{Math.round(total.kcal ?? 0)}</span>
+      )}
     </div>
   );
 }

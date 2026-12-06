@@ -3,7 +3,7 @@
  * scan works offline and food memory treats it like any other food. Unknown barcodes go to the packet-label form.
  */
 import type { CustomFood, Nutrients } from '../types';
-import { db } from '../db';
+import { db, saveFood } from '../db';
 import { inferTags, TAG } from './tags';
 
 /** Same shape as BarcodeProduct in functions/api/barcode.ts (keep the two in step). */
@@ -80,4 +80,31 @@ export function productToFood(p: BarcodeProduct): CustomFood {
     deleted: false,
     dirty: 1,
   };
+}
+
+export type SearchResult = { products: BarcodeProduct[] } | { error: string };
+
+/** Search Open Food Facts by name (through /api/foodsearch). Needs a connection. */
+export async function searchProducts(q: string): Promise<SearchResult> {
+  try {
+    const res = await fetch(`/api/foodsearch?q=${encodeURIComponent(q)}`, { headers: { accept: 'application/json' } });
+    if (!(res.headers.get('content-type') ?? '').includes('application/json')) return { error: 'Sign in again (open Sigil while online), then search again.' };
+    const body = (await res.json()) as { products?: BarcodeProduct[]; error?: string };
+    if (!res.ok || !body.products) return { error: body.error || `Search failed (${res.status}).` };
+    return { products: body.products };
+  } catch {
+    return { error: 'No connection, so Open Food Facts couldn’t be searched.' };
+  }
+}
+
+/** Save a product as one of your foods (or reuse it if you already have it), ready to add to a meal. */
+export async function saveProduct(p: BarcodeProduct): Promise<CustomFood> {
+  const mine = await findLocalBarcode(p.code);
+  if (mine) return mine;
+  // Search results can miss allergen tags and categories, so take the full product record when it's there.
+  const full = await lookupBarcode(p.code);
+  const best = 'found' in full && full.found && full.product.hasNutrition ? full.product : p;
+  const food = productToFood(best);
+  await saveFood(food);
+  return food;
 }
