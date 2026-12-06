@@ -117,6 +117,7 @@ export default function App() {
             index={food.index}
             indexError={food.error}
             profile={profile}
+            savedMeals={savedMeals}
             onOpenMeal={(meal, isNew) => setMealSheet({ meal, isNew })}
           />
         )}

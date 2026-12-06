@@ -457,6 +457,15 @@ code { font: 12px ui-monospace, Menlo, monospace; background: var(--panel2); bor
 .water-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
 .water-row .btn svg { color: #7fb7d9; }
 
+/* usual meals: one tap logs them into that slot */
+.usual-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.usual-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.usual-chip svg { color: var(--gold); }
+.usual-list { display: flex; flex-direction: column; gap: 6px; }
+.usual-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #3a3022; border-radius: 10px; }
+.usual-item .ui-main { flex: 1; min-width: 0; }
+.usual-item .ui-main small { display: block; color: #8b7d66; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* daily vitamin tick: a socket that glows green once taken */
 .supp-row { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a3022; background: rgba(0, 0, 0, .2); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .3s, background .3s; }
 .supp-row .supp-name { flex: 1; min-width: 0; font-size: 14px; }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import type { DietProfile, Meal, MealItem, MealSlot } from '../types';
+import type { DietProfile, Meal, MealItem, MealSlot, SavedMeal } from '../types';
 import { blankMeal, db, deleteMeal, saveMeal, uid } from '../db';
 import type { FoodIndex } from '../food/foods';
 import {
@@ -18,12 +18,13 @@ interface Props {
   index: FoodIndex | null;
   indexError: string;
   profile: DietProfile;
+  savedMeals: SavedMeal[];
   onOpenMeal: (meal: Meal, isNew: boolean) => void;
 }
 
 const isWaterOnly = (m: Meal) => m.slot === 'drinks' && m.items.length > 0 && m.items.every((i) => i.foodId === 'water');
 
-export default function FoodView({ date, setDate, index, indexError, profile, onOpenMeal }: Props) {
+export default function FoodView({ date, setDate, index, indexError, profile, savedMeals, onOpenMeal }: Props) {
   const [settings, setSettings] = useState(false);
   const [addingFood, setAddingFood] = useState(false);
   const start = weekStart(date);
@@ -66,6 +67,10 @@ export default function FoodView({ date, setDate, index, indexError, profile, on
     const item: MealItem = { id: uid(), text: '1 tablet', foodId: profile.supplementId, name: suppFood?.name ?? 'Daily vitamin', grams: 1 };
     await saveMeal(blankMeal({ date, slot: 'supplement', text: '1 tablet', items: [item] }));
   };
+
+  // One tap logs a usual meal as it was saved (fresh item ids, so it's its own meal).
+  const logSaved = (s: SavedMeal, slot: MealSlot) =>
+    saveMeal(blankMeal({ date, slot, text: s.text || s.name, items: s.items.map((it) => ({ ...it, id: uid() })) }));
 
   const newMeal = (slot: MealSlot) => onOpenMeal(blankMeal({ date, slot }), true);
 
@@ -128,6 +133,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, on
 
       {SLOTS.map((s) => {
         const list = todays.filter((m) => m.slot === s.id);
+        const usual = savedMeals.filter((u) => u.slot === s.id);
         const kcal = list.reduce((sum, m) => sum + (sumItems(m.items, index).kcal ?? 0), 0);
         return (
           <section key={s.id} className="list-section meal-section">
@@ -141,6 +147,15 @@ export default function FoodView({ date, setDate, index, indexError, profile, on
             ) : (
               <div className="rows">
                 {list.map((m) => (isWaterOnly(m) ? <WaterRow key={m.id} meal={m} profile={profile} onOpen={() => onOpenMeal(m, false)} /> : <MealCard key={m.id} meal={m} index={index} onOpen={() => onOpenMeal(m, false)} />))}
+              </div>
+            )}
+            {usual.length > 0 && (
+              <div className="usual-row">
+                {usual.map((u) => (
+                  <button key={u.id} className="chip usual-chip" onClick={() => logSaved(u, s.id)} title={u.text}>
+                    <Icon name="plus" size={12} /> {u.name}
+                  </button>
+                ))}
               </div>
             )}
           </section>

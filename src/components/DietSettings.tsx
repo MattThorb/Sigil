@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import type { DietPrefs, DietProfile } from '../types';
 import { setSetting } from '../db';
 import { dailyTargets, fmtNutrient } from '../food/nutrients';
+import { useSavedMeals } from '../food/useFood';
+import { SLOTS } from '../food/presets';
 import { Icon } from './Icon';
 
 interface Props { profile: DietProfile; onClose: () => void }
@@ -21,6 +23,8 @@ export default function DietSettings({ profile, onClose }: Props) {
   const setPref = <K extends keyof DietPrefs>(k: K, v: DietPrefs[K]) => setP((cur) => ({ ...cur, prefs: { ...cur.prefs, [k]: v } }));
   const num = (v: string, fallback: number) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : fallback);
   const t = dailyTargets(p);
+  const saved = useSavedMeals();
+  const removeSaved = (id: string) => setSetting('savedMeals', saved.filter((s) => s.id !== id));
 
   const close = async () => {
     if (JSON.stringify(p) !== JSON.stringify(profile)) await setSetting('dietProfile', p);
@@ -110,6 +114,23 @@ export default function DietSettings({ profile, onClose }: Props) {
               </button>
             ))}
           </div>
+          <h3 className="section">Usual meals</h3>
+          {saved.length === 0 ? (
+            <p className="hint">None yet. When logging a meal, tap "Save as a usual meal" at the bottom and it will appear as a one-tap button on the Food tab.</p>
+          ) : (
+            <div className="usual-list">
+              {saved.map((s) => (
+                <div key={s.id} className="usual-item">
+                  <div className="ui-main">
+                    {s.name}
+                    <small>{SLOTS.find((x) => x.id === s.slot)?.label} · {s.text}</small>
+                  </div>
+                  <button className="icon-btn" aria-label={`Delete ${s.name}`} onClick={() => removeSaved(s.id)}><Icon name="trash" size={16} /></button>
+                </div>
+              ))}
+            </div>
+          )}
+
           <p className="hint">Targets are estimates from UK guidance (NHS and SACN), for motivation rather than medical advice.</p>
         </div>
       </div>
