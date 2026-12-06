@@ -203,7 +203,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
         <button className="btn ghost" onClick={() => setSettings(true)}><Icon name="gear" size={16} /> Diet settings</button>
         <button className="btn ghost" onClick={() => setAddingFood(true)}><Icon name="plus" size={16} /> Food from a label</button>
       </div>
-      <p className="hint credit">Food data: McCance and Widdowson's CoFID 2021, Open Government Licence.</p>
+      <p className="hint credit">Food data: McCance and Widdowson's CoFID 2021, Open Government Licence. Barcode data: Open Food Facts, Open Database Licence.</p>
 
       {settings && <DietSettings profile={profile} onClose={() => setSettings(false)} />}
       {addingFood && <CustomFoodSheet initialName="" onSaved={() => setAddingFood(false)} onClose={() => setAddingFood(false)} />}

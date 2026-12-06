@@ -4,6 +4,7 @@ import { CATEGORIES } from '../types';
 import { blankTask, createTask } from '../db';
 import { parseCapture } from '../parse';
 import { formatCost, formatMinutes } from '../xp';
+import { friendlyDate } from '../food/analysis';
 import { Icon } from './Icon';
 
 interface Props { areas: Area[]; onClose: () => void; onDetails: (t: Task) => void }
@@ -49,7 +50,7 @@ export default function CaptureSheet({ areas, onClose, onDetails }: Props) {
     formatMinutes(p.estMinutes),
     formatCost(p.cost),
     p.importance ? `Importance ${p.importance}` : null,
-    p.dueDate ? `Due ${p.dueDate}` : null,
+    p.dueDate ? `Due ${friendlyDate(p.dueDate)}` : null,
   ].filter(Boolean);
 
   return (

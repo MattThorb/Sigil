@@ -8,6 +8,7 @@ import CustomFoodSheet from './CustomFoodSheet';
 import { applyAutocomplete, autocomplete, gramsFor, parseMeal, toMealItem, type ParsedItem } from '../food/parse';
 import { itemNutrients, sumItems, dayOfWeek } from '../food/analysis';
 import { tagChips } from '../food/tags';
+import { describeAmount, quickAmounts } from '../food/units';
 import { DRINK_PRESETS, SIZES, SLOTS, platesFor, scalePlate } from '../food/presets';
 import { useFoodMemory } from '../food/useFood';
 import FoodPicker from './FoodPicker';
@@ -425,6 +426,8 @@ function ItemRow({ row, index, onPick, onGrams, onRemove }: { row: Row; index: F
   const step = stepUnit && stepUnit > 1 && stepUnit <= 700 ? stepUnit : Math.max(5, Math.round(row.grams * 0.1 / 5) * 5 || 10);
   const matched = row.confidence !== 'none';
   const chips = food ? tagChips(food.tags) : [];
+  const amount = food ? describeAmount(food, row.grams) : '';
+  const quick = food && matched ? quickAmounts(food) : [];
   const [draft, setDraft] = useState(String(row.grams));
   useEffect(() => setDraft(String(row.grams)), [row.grams]);
 
@@ -440,7 +443,13 @@ function ItemRow({ row, index, onPick, onGrams, onRemove }: { row: Row; index: F
         ) : (
           <span className="fi-unmatched">Not recognised: “{row.name}”. Tap to choose</span>
         )}
-        {chips.length > 0 && <small>{chips.join(' · ')}</small>}
+        {(amount || chips.length > 0) && (
+          <small>
+            {amount && <b className="fi-units">{amount}</b>}
+            {amount && chips.length > 0 && ' · '}
+            {chips.join(' · ')}
+          </small>
+        )}
       </button>
       <div className="fi-row">
         <div className="fi-amt">
@@ -462,6 +471,15 @@ function ItemRow({ row, index, onPick, onGrams, onRemove }: { row: Row; index: F
         <span className="fi-kcal">{matched ? `${Math.round(n.kcal ?? 0)} kcal` : ''}</span>
         <button className="icon-btn danger" aria-label="Remove" onClick={onRemove}><Icon name="x" size={14} /></button>
       </div>
+      {quick.length > 0 && (
+        <div className="fi-quick" role="group" aria-label="Quick amounts">
+          {quick.map((q) => (
+            <button key={q.label} className={`chip ${Math.abs(q.grams - row.grams) <= 1 ? 'on' : ''}`} aria-pressed={Math.abs(q.grams - row.grams) <= 1} onClick={() => onGrams(q.grams)}>
+              {q.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
