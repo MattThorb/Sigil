@@ -181,7 +181,7 @@ export default function TaskSheet({ task, isNew, areas, events, onClose }: Props
             </select>
           </Field>
           <Field label="Tags">
-            <input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="tech home" />
+            <input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="e.g. tech home" />
           </Field>
           <div className="two">
             <Field label="Cost (£)">
@@ -189,7 +189,7 @@ export default function TaskSheet({ task, isNew, areas, events, onClose }: Props
                 inputMode="decimal"
                 value={draft.cost ?? ''}
                 onChange={(e) => set('cost', e.target.value === '' ? null : Math.max(0, parseFloat(e.target.value) || 0))}
-                placeholder="0"
+                placeholder="e.g. 25"
               />
             </Field>
             <Field label="Estimate (min)">
@@ -197,7 +197,7 @@ export default function TaskSheet({ task, isNew, areas, events, onClose }: Props
                 inputMode="numeric"
                 value={draft.estMinutes ?? ''}
                 onChange={(e) => set('estMinutes', e.target.value === '' ? null : Math.max(0, parseInt(e.target.value) || 0))}
-                placeholder="30"
+                placeholder="e.g. 30"
               />
             </Field>
           </div>

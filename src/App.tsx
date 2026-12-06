@@ -4,7 +4,7 @@ import { db } from './db';
 import { levelFromXp, totalXp } from './xp';
 import { syncNow, useSyncStatus } from './sync';
 import { applyUpdate, useUpdateReady } from './pwa';
-import type { Meal, Task } from './types';
+import type { Meal, SavedMeal, Task } from './types';
 import WebView from './components/WebView';
 import ListView from './components/ListView';
 import InboxView from './components/InboxView';
@@ -37,7 +37,7 @@ export default function App() {
 
   // Diet tracker. The food list only loads once you open the Food tab.
   const [foodDate, setFoodDate] = useState(todayStr());
-  const [mealSheet, setMealSheet] = useState<{ meal: Meal; isNew: boolean } | null>(null);
+  const [mealSheet, setMealSheet] = useState<{ meal: Meal; isNew: boolean; preset?: SavedMeal } | null>(null);
   const [foodUsed, setFoodUsed] = useState(false);
   const profile = useDietProfile();
   const savedMeals = useSavedMeals();
@@ -119,6 +119,7 @@ export default function App() {
             profile={profile}
             savedMeals={savedMeals}
             onOpenMeal={(meal, isNew) => setMealSheet({ meal, isNew })}
+            onEditSaved={(s) => setMealSheet({ meal: blankMeal({ id: s.id, slot: s.slot, date: foodDate, text: s.text, items: s.items }), isNew: false, preset: s })}
           />
         )}
         {view === 'stats' && <StatsView tasks={tasks} areas={areas} events={events} xp={xp} level={lvl} name={name} foodIndex={food.index} profile={profile} />}
@@ -171,6 +172,7 @@ export default function App() {
           key={mealSheet.meal.id}
           meal={mealSheet.meal}
           isNew={mealSheet.isNew}
+          preset={mealSheet.preset}
           index={food.index}
           indexError={food.error}
           profile={profile}

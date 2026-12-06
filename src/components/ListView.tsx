@@ -3,6 +3,7 @@ import type { Area, Category, SigilEvent, Task } from '../types';import { CATEGO
 import { needsAttention } from '../xp';
 import TaskRow from './TaskRow';
 import { Icon } from './Icon';
+import ScrollRow from './ScrollRow';
 
 interface Props { tasks: Task[]; areas: Area[]; events: SigilEvent[]; onOpen: (id: string) => void }
 type Filter = 'all' | Category | 'keystones';
@@ -68,13 +69,13 @@ export default function ListView({ tasks, areas, events, onOpen }: Props) {
           </button>
         )}
       </div>
-      <div className="chips">
+      <ScrollRow className="chips">
         {([['all', 'All'], ...CATEGORIES.map((c) => [c.id, c.short]), ['keystones', 'Keystones']] as [Filter, string][]).map(([id, label]) => (
           <button key={id} className={`chip ${filter === id ? 'on' : ''}`} onClick={() => setFilter(id)}>
             {label}
           </button>
         ))}
-      </div>
+      </ScrollRow>
       <div className="list-tools">
         <select value={areaId} onChange={(e) => setAreaId(e.target.value)}>
           <option value="">All areas</option>

@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
-import type { DietPrefs, DietProfile } from '../types';
+import type { DietPrefs, DietProfile, SavedMeal } from '../types';
 import { setSetting } from '../db';
 import { dailyTargets, fmtNutrient } from '../food/nutrients';
 import { useSavedMeals } from '../food/useFood';
 import { SLOTS } from '../food/presets';
 import { Icon } from './Icon';
 
-interface Props { profile: DietProfile; onClose: () => void }
+interface Props { profile: DietProfile; onEditSaved: (s: SavedMeal) => void; onClose: () => void }
 
 const ACTIVITY = [
   { v: 1.2, label: 'Mostly sitting' },
@@ -16,7 +16,7 @@ const ACTIVITY = [
 ];
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
-export default function DietSettings({ profile, onClose }: Props) {
+export default function DietSettings({ profile, onEditSaved, onClose }: Props) {
   const [p, setP] = useState<DietProfile>(profile);
   const swipeStart = useRef<number | null>(null);
   const set = <K extends keyof DietProfile>(k: K, v: DietProfile[K]) => setP((cur) => ({ ...cur, [k]: v }));
@@ -121,11 +121,12 @@ export default function DietSettings({ profile, onClose }: Props) {
             <div className="usual-list">
               {saved.map((s) => (
                 <div key={s.id} className="usual-item">
-                  <div className="ui-main">
+                  <button className="ui-main" onClick={() => onEditSaved(s)} aria-label={`Edit ${s.name}`}>
                     {s.name}
                     <small>{SLOTS.find((x) => x.id === s.slot)?.label} · {s.text}</small>
-                  </div>
-                  <button className="icon-btn" aria-label={`Delete ${s.name}`} onClick={() => removeSaved(s.id)}><Icon name="trash" size={16} /></button>
+                  </button>
+                  <button className="icon-btn" aria-label={`Edit ${s.name}`} onClick={() => onEditSaved(s)}><Icon name="edit" size={16} /></button>
+                  <button className="icon-btn" aria-label={`Delete ${s.name}`} onClick={() => confirm(`Delete the usual meal "${s.name}"?`) && removeSaved(s.id)}><Icon name="trash" size={16} /></button>
                 </div>
               ))}
             </div>

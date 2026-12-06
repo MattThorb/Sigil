@@ -12,11 +12,14 @@ import { describeAmount, quickAmounts } from '../food/units';
 import { DRINK_PRESETS, SIZES, SLOTS, platesFor, scalePlate } from '../food/presets';
 import { useFoodMemory } from '../food/useFood';
 import FoodPicker from './FoodPicker';
+import ScrollRow from './ScrollRow';
 import { Icon } from './Icon';
 
 interface Props {
   meal: Meal;
   isNew: boolean;
+  /** Editing a usual meal (preset) rather than a logged meal: Save updates the preset, nothing is logged. */
+  preset?: SavedMeal;
   index: FoodIndex | null;
   indexError: string;
   profile: DietProfile;
@@ -39,12 +42,13 @@ function asRows(items: MealItem[]): Row[] {
   return items.map((it) => ({ ...it, confidence: it.foodId || it.per100 ? 'exact' : 'none', alternatives: [] }));
 }
 
-export default function MealSheet({ meal, isNew, index, indexError, profile, savedMeals, onClose }: Props) {
+export default function MealSheet({ meal, isNew, preset, index, indexError, profile, savedMeals, onClose }: Props) {
   const [slot, setSlot] = useState<MealSlot>(meal.slot);
   const [date, setDate] = useState(meal.date);
   const [text, setText] = useState(meal.text);
   const [rows, setRows] = useState<Row[]>(() => asRows(meal.items));
   const [note, setNote] = useState(meal.note);
+  const [presetName, setPresetName] = useState(preset?.name ?? '');
   const [workLunch, setWorkLunch] = useState(meal.workLunch);
   const [picker, setPicker] = useState<number | null>(null);
   const [showLunch, setShowLunch] = useState(false);
@@ -189,6 +193,21 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
 
   const save = async () => {
     if (!canSave) return onClose();
+    if (preset) {
+      const entry: SavedMeal = {
+        ...preset,
+        name: presetName.trim() || preset.name,
+        slot,
+        text: text.trim(),
+        // Presets hold amounts only: no catered-lunch flags, and catalogue foods without inline values (so label fixes carry through).
+        items: rows.map((r) => {
+          const { estimate: _e, ...item } = toMealItem(r);
+          return item.foodId && index?.byId.has(item.foodId) ? { ...item, per100: undefined } : item;
+        }),
+      };
+      await setSetting('savedMeals', savedMeals.map((s) => (s.id === preset.id ? entry : s)));
+      return onClose();
+    }
     const items: MealItem[] = rows.map((r) => ({ ...toMealItem(r), ...(workLunch ? { estimate: true } : {}) }));
     const changedItems = JSON.stringify(items.map((i) => [i.foodId, i.grams, i.per100])) !== JSON.stringify(meal.items.map((i) => [i.foodId, i.grams, i.per100]));
     await saveMeal({
@@ -229,7 +248,7 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
         >
           <div className="sheet-handle" />
           <div className="sheet-top">
-            <div className="meal-title">{isNew ? 'Log food' : 'Edit meal'}</div>
+            <div className="meal-title">{preset ? 'Edit usual meal' : isNew ? 'Log food' : 'Edit meal'}</div>
             <button className="close-btn" onClick={close} aria-label="Close">
               <Icon name="x" size={22} />
             </button>
@@ -242,6 +261,12 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
         </div>
 
         <div className="form">
+          {preset && (
+            <div className="field">
+              <span className="field-label">Name (shown on the one-tap button)</span>
+              <input value={presetName} onChange={(e) => setPresetName(e.target.value)} placeholder={preset.name} />
+            </div>
+          )}
           <div className="field">
             <textarea
               ref={textRef}
@@ -253,7 +278,7 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
               autoFocus={isNew && !text}
             />
             {index && (
-              <div className="ac-chips">
+              <ScrollRow className="ac-chips">
                 <button className="chip scan-chip" onClick={() => { setScanMsg(null); setScanning(true); }}>
                   <Icon name="barcode" size={15} /> Scan
                 </button>
@@ -265,13 +290,13 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
                     {f.source === 'cofid' ? f.name : f.aliases[0] ?? f.name}
                   </button>
                 ))}
-              </div>
+              </ScrollRow>
             )}
             {scanMsg && <div className={`hint scan-msg ${scanMsg.busy ? 'busy' : ''}`} role="status">{scanMsg.text}</div>}
             {!index && <div className="hint">{indexError ? `Food list unavailable: ${indexError}` : 'Loading the food list…'}</div>}
           </div>
 
-          {(slotSaved.length > 0 || otherSaved.length > 0) && !text && (
+          {!preset && (slotSaved.length > 0 || otherSaved.length > 0) && !text && (
             <div className="field">
               <span className="field-label">Your usual meals</span>
               <div className="chips wrap">
@@ -282,7 +307,7 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
             </div>
           )}
 
-          {slot === 'lunch' && isWorkDay && (
+          {!preset && slot === 'lunch' && isWorkDay && (
             <div className="field">
               <button className={`chip ${workLunch ? 'on' : ''}`} onClick={() => setShowLunch((v) => !v)}>
                 <Icon name="briefcase" size={15} /> Catered work lunch
@@ -343,7 +368,7 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
             <label className="toggle"><input type="checkbox" checked={workLunch} onChange={(e) => setWorkLunch(e.target.checked)} /> Catered work lunch (portions are a guess)</label>
           )}
 
-          <div className="two">
+          {!preset && <div className="two">
             <div className="field">
               <span className="field-label">Date</span>
               <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
@@ -352,16 +377,18 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
               <span className="field-label">Note</span>
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
             </div>
-          </div>
+          </div>}
 
-          {meal.review && (
+          {!preset && meal.review && (
             <div className="review-note">
               <Icon name="sparkle" size={15} />
               <div><b>Claude's review</b><p>{meal.review.note}</p></div>
             </div>
           )}
 
-          {saveAs === null ? (
+          {preset ? (
+            <p className="hint">Changes apply the next time you tap this usual meal. Meals you've already logged stay as they are.</p>
+          ) : saveAs === null ? (
             rows.length > 0 && <button className="btn ghost small save-usual" onClick={() => setSaveAs('')}>Save as a usual meal</button>
           ) : (
             <div className="field">
@@ -374,7 +401,12 @@ export default function MealSheet({ meal, isNew, index, indexError, profile, sav
         <div className="sheet-actions">
           {!isNew && (
             <button className="btn ghost danger-text" onClick={async () => {
-              if (confirm('Delete this meal?')) {
+              if (preset) {
+                if (confirm(`Delete the usual meal "${preset.name}"?`)) {
+                  await setSetting('savedMeals', savedMeals.filter((s) => s.id !== preset.id));
+                  onClose();
+                }
+              } else if (confirm('Delete this meal?')) {
                 await deleteMeal(meal.id);
                 onClose();
               }

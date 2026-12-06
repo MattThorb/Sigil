@@ -13,12 +13,25 @@ export default function CaptureSheet({ areas, onClose, onDetails }: Props) {
   const [text, setText] = useState('');
   const [flash, setFlash] = useState('');
   const [help, setHelp] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const p = parseCapture(text, areas);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  // Grow the box to fit the text (up to about four lines, then it scrolls).
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    // Measure with overflow hidden: a scrollbar appearing mid-measure narrows the box and adds a phantom line.
+    el.style.overflowY = 'hidden';
+    el.style.height = 'auto';
+    const border = el.offsetHeight - el.clientHeight;
+    const full = el.scrollHeight + border;
+    el.style.height = `${Math.min(full, 150)}px`;
+    el.style.overflowY = full > 150 ? 'auto' : 'hidden';
+  }, [text]);
 
   const build = (): Task =>
     blankTask({
@@ -63,11 +76,19 @@ export default function CaptureSheet({ areas, onClose, onDetails }: Props) {
             add();
           }}
         >
-          <input
+          {/* Grows with what you type, so a long capture stays readable. Enter still adds it. */}
+          <textarea
             ref={inputRef}
             className="capture-input"
+            rows={1}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => setText(e.target.value.replace(/\n/g, ' '))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                add();
+              }
+            }}
             placeholder="What do you want to do or buy?"
             enterKeyHint="done"
             autoComplete="off"

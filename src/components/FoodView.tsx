@@ -5,6 +5,7 @@ import { blankMeal, db, deleteMeal, saveMeal, uid } from '../db';
 import type { FoodIndex } from '../food/foods';
 import {
   addDays, adviceForDay, friendlyDate, itemNutrients, summarizeDay, summarizeWeek, sumItems, todayStr, weekStart,
+  type Advice,
 } from '../food/analysis';
 import { NUTRIENT, dailyTargets, fmtNutrient, WEEKLY_UNITS } from '../food/nutrients';
 import { dayWheel, spokesFor } from '../food/wheel';
@@ -24,11 +25,13 @@ interface Props {
   profile: DietProfile;
   savedMeals: SavedMeal[];
   onOpenMeal: (meal: Meal, isNew: boolean) => void;
+  /** Open a usual meal (preset) in the meal sheet to change it */
+  onEditSaved: (s: SavedMeal) => void;
 }
 
 const isWaterOnly = (m: Meal) => m.slot === 'drinks' && m.items.length > 0 && m.items.every((i) => i.foodId === 'water');
 
-export default function FoodView({ date, setDate, index, indexError, profile, savedMeals, onOpenMeal }: Props) {
+export default function FoodView({ date, setDate, index, indexError, profile, savedMeals, onOpenMeal, onEditSaved }: Props) {
   const [settings, setSettings] = useState(false);
   const [addingFood, setAddingFood] = useState(false);
   const [mode, setMode] = useState<'day' | 'week'>('day');
@@ -147,16 +150,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
         )}
       </div>
 
-      <ClaudeNote />
       {indexError && <div className="attention-note">Food list unavailable ({indexError}). Totals will appear once it loads.</div>}
-
-      {advice.length > 0 && (
-        <div className="advice">
-          {advice.map((a) => (
-            <div key={a.id} className={`advice-item a-${a.kind}`}>{a.text}</div>
-          ))}
-        </div>
-      )}
 
       {SLOTS.map((s) => {
         const list = todays.filter((m) => m.slot === s.id);
@@ -189,6 +183,10 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
         );
       })}
 
+      {/* Your meals come first; tips and notes follow, so they don't push the log down the screen. */}
+      <Tips advice={advice} />
+      <ClaudeNote />
+
       <NutrientTable totals={day.totals} targets={targets} title="All nutrients" />
 
       <div className="week-line">
@@ -205,12 +203,33 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
       </div>
       <p className="hint credit">Food data: McCance and Widdowson's CoFID 2021, Open Government Licence. Barcode data: Open Food Facts, Open Database Licence.</p>
 
-      {settings && <DietSettings profile={profile} onClose={() => setSettings(false)} />}
+      {settings && <DietSettings profile={profile} onEditSaved={onEditSaved} onClose={() => setSettings(false)} />}
       {addingFood && <CustomFoodSheet initialName="" onSaved={() => setAddingFood(false)} onClose={() => setAddingFood(false)} />}
     </div>
   );
 }
 
+
+/** Today's tips: the two most useful first (they're already in order of importance), the rest behind "Show all". */
+function Tips({ advice }: { advice: Advice[] }) {
+  const [all, setAll] = useState(false);
+  if (advice.length === 0) return null;
+  const shown = all ? advice : advice.slice(0, 2);
+  const more = advice.length - 2;
+  return (
+    <div className="advice tips-card">
+      <div className="tips-head">Tips for today</div>
+      {shown.map((a) => (
+        <div key={a.id} className={`advice-item a-${a.kind}`}>{a.text}</div>
+      ))}
+      {more > 0 && (
+        <button className="tips-more" onClick={() => setAll((v) => !v)} aria-expanded={all}>
+          {all ? 'Show fewer' : `Show ${more} more tip${more === 1 ? '' : 's'}`}
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** The weekly note from the last /food-review run (setting 'claudeNote'), shown for 8 days. */
 function ClaudeNote() {
