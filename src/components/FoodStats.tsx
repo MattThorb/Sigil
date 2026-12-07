@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DietProfile, Meal } from '../types';
 import { db } from '../db';
@@ -120,8 +120,8 @@ export default function FoodStats({ index, profile }: Props) {
             return (
               <span
                 key={c.date}
-                className={`fs-cell ${c.logged ? 'on' : ''} ${c.future ? 'future' : ''} ${c.date === today ? 'today' : ''}`}
-                style={c.logged ? { opacity: 0.3 + 0.7 * (c.hits / SPOKE_COUNT) } : undefined}
+                className={`fs-cell ${c.logged ? 'on' : ''} ${c.logged && c.hits / SPOKE_COUNT < 0.45 ? 'low' : ''} ${c.future ? 'future' : ''} ${c.date === today ? 'today' : ''}`}
+                style={c.logged ? ({ '--t': c.hits / SPOKE_COUNT } as CSSProperties) : undefined}
                 title={label}
                 aria-label={label}
                 role="cell"
@@ -131,7 +131,7 @@ export default function FoodStats({ index, profile }: Props) {
             );
           })}
         </div>
-        <div className="fs-legend"><span>Number = targets hit (of {SPOKE_COUNT})</span><span className="fs-scale"><i style={{ opacity: 0.35 }} /><i style={{ opacity: 0.65 }} /><i /> more</span></div>
+        <div className="fs-legend"><span>Number = targets hit (of {SPOKE_COUNT})</span><span className="fs-scale"><i style={{ '--t': 0.15 } as CSSProperties} /><i style={{ '--t': 0.55 } as CSSProperties} /><i /> more</span></div>
       </div>
 
       <div className="fs-block">

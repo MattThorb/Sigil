@@ -8,7 +8,7 @@
  *   node scripts/food-tool.mjs food <foodId>       a food's values per 100 g/ml and its units
  *   node scripts/food-tool.mjs parse "<text>"      parse meal text exactly as the app would
  *   node scripts/food-tool.mjs analyse             last 7 days vs targets, plus the week's patterns
- *   node scripts/food-tool.mjs push <file.json>    write reviewed meals (and the weekly note) back to D1
+ *   node scripts/food-tool.mjs push <file.json>    write reviewed meals (and the day's note / week summary) back to D1
  *
  * Writes are guarded: a meal is only updated if it hasn't changed since it was pulled.
  * Every write takes a fresh revision number so all devices pick it up on their next sync.
@@ -218,12 +218,55 @@ async function analyse() {
   console.log(`\nThis week (Mon start): ${week.loggedDays} days logged, ${week.units.toFixed(1)} units, ${week.glutenMeals} gluten meals (fine: ~${p.profile.prefs.glutenPerWeek}).`);
   const advice = adviceForDay(summarizeDay(today, meals, idx), week, p.profile, idx, 24);
   if (advice.length) console.log(`The app's own tips for today:\n${advice.map((a) => `  - [${a.kind}] ${a.text}`).join('\n')}`);
+
+  // Earlier notes, so today's doesn't repeat them, and so a week summary can draw on them.
+  const notes = currentNotes();
+  const thisWeek = mondayOf(today);
+  const lastWeek = addDays(thisWeek, -7);
+  for (const [label, start] of [['Last week', lastWeek], ['This week', thisWeek]] as const) {
+    const days = Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((d) => notes.days[d]);
+    console.log(`\n${label} (from ${start}): ${days.length ? `${days.length} daily note${days.length === 1 ? '' : 's'}` : 'no daily notes'}, ${notes.weeks[start] ? 'summary written' : 'no summary yet'}`);
+    for (const d of days) console.log(`  ${d}: ${notes.days[d].text.replace(/\n+/g, ' / ')}`);
+  }
 }
 
 interface PushFile {
   meals?: { id: string; expectUpdatedAt: number; data: Meal }[];
-  /** The weekly note shown on the Food tab */
+  /** Today's note: shown on the Food tab for this day only, and in the week's notes on Progress */
   note?: string;
+  /** Which day the note belongs to (YYYY-MM-DD). Default: today. */
+  noteDate?: string;
+  /** End-of-week summary, shown at the top of that week's notes on Progress */
+  weekNote?: string;
+  /** The Monday of the week the summary covers. Default: this week's Monday. */
+  weekOf?: string;
+}
+
+interface NoteEntry { at: number; text: string }
+interface NotesValue { days: Record<string, NoteEntry>; weeks: Record<string, NoteEntry> }
+
+/** Claude's notes as stored now, with the older single 'claudeNote' folded in under the day it was written. */
+function currentNotes(): NotesValue {
+  const rows = query<{ id: string; data: string }>(`SELECT id, data FROM records WHERE id IN ('claudeNotes', 'claudeNote') AND deleted = 0`);
+  const get = (id: string) => {
+    const r = rows.find((x) => x.id === id);
+    return r ? JSON.parse(r.data).value : undefined;
+  };
+  const v = (get('claudeNotes') ?? {}) as Partial<NotesValue>;
+  const notes: NotesValue = { days: v.days ?? {}, weeks: v.weeks ?? {} };
+  const old = get('claudeNote') as NoteEntry | undefined;
+  if (old?.text) {
+    const d = new Date(old.at);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    notes.days[date] ??= old;
+  }
+  return notes;
+}
+
+/** This week's Monday. */
+function mondayOf(date: string): string {
+  const dow = (new Date(`${date}T12:00:00`).getDay() + 6) % 7;
+  return addDays(date, -dow);
 }
 
 function validateMeal(id: string, m: Meal) {
@@ -249,7 +292,14 @@ async function push(file: string) {
       if (it.foodId && !it.per100 && !idx.byId.get(it.foodId)) throw new Error(`Meal ${m.id}: food id "${it.foodId}" isn't in the food list. Use an existing id, or add per100 values inline.`);
     }
   }
-  const writes = meals.length + (body.note ? 1 : 0);
+  const hasNotes = !!(body.note?.trim() || body.weekNote?.trim());
+  const day = body.noteDate ?? todayStr();
+  const week = body.weekOf ?? mondayOf(todayStr());
+  for (const [k, v] of [['noteDate', day], ['weekOf', week]] as const) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error(`${k} must be YYYY-MM-DD.`);
+  }
+  if (body.weekOf && mondayOf(week) !== week) throw new Error(`weekOf must be a Monday (${week} isn't).`);
+  const writes = meals.length + (hasNotes ? 1 : 0);
   if (!writes) return console.log('Nothing to push.');
 
   const now = Date.now();
@@ -264,10 +314,16 @@ async function push(file: string) {
     );
     k--;
   }
-  if (body.note) {
-    const data = { id: 'claudeNote', value: { at: now, text: body.note.trim() }, updatedAt: now, deleted: false };
+  if (hasNotes) {
+    const notes = currentNotes();
+    if (body.note?.trim()) notes.days[day] = { at: now, text: body.note.trim() };
+    if (body.weekNote?.trim()) notes.weeks[week] = { at: now, text: body.weekNote.trim() };
+    // Keep about six months, so the setting stays small.
+    const cutoff = addDays(todayStr(), -183);
+    for (const map of [notes.days, notes.weeks]) for (const key of Object.keys(map)) if (key < cutoff) delete map[key];
+    const data = { id: 'claudeNotes', value: notes, updatedAt: now, deleted: false };
     lines.push(
-      `INSERT INTO records (id, type, data, updated_at, deleted, rev) VALUES ('claudeNote', 'setting', ${q(JSON.stringify(data))}, ${now}, 0, (SELECT v FROM meta WHERE k = 'rev') - ${k}) ` +
+      `INSERT INTO records (id, type, data, updated_at, deleted, rev) VALUES ('claudeNotes', 'setting', ${q(JSON.stringify(data))}, ${now}, 0, (SELECT v FROM meta WHERE k = 'rev') - ${k}) ` +
         `ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, deleted = 0, rev = excluded.rev;`,
     );
   }
@@ -278,7 +334,8 @@ async function push(file: string) {
   const after = ids ? query<{ id: string; updated_at: number }>(`SELECT id, updated_at FROM records WHERE id IN (${ids})`) : [];
   const ok = after.filter((r) => r.updated_at === now).map((r) => r.id);
   const skipped = meals.filter((m) => !ok.includes(m.id));
-  console.log(`Updated ${ok.length} of ${meals.length} meal${meals.length === 1 ? '' : 's'}${body.note ? ', and the weekly note' : ''}.`);
+  const noteMsg = [body.note?.trim() ? `the note for ${day}` : '', body.weekNote?.trim() ? `the summary for the week of ${week}` : ''].filter(Boolean).join(' and ');
+  console.log(`Updated ${ok.length} of ${meals.length} meal${meals.length === 1 ? '' : 's'}${noteMsg ? `, and ${noteMsg}` : ''}.`);
   for (const s of skipped) console.log(`  SKIPPED ${s.id} (${s.data.date} ${s.data.slot}): it changed since the pull. Pull again and redo it.`);
 }
 

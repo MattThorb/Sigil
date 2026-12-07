@@ -1,11 +1,11 @@
 ---
 name: food-review
-description: Review Matt's newly logged meals in Sigil's live food log. Fixes unrecognised foods and odd portions, adds a short note to each meal, and writes a weekly note for the Food tab. Use when Matt types /food-review or asks to review, check or tidy his food log.
+description: Review Matt's newly logged meals in Sigil's live food log. Fixes unrecognised foods and odd portions, adds a short note to each meal, writes a note for the day, and a summary at the end of each week. Use when Matt types /food-review or asks to review, check or tidy his food log.
 ---
 
 # Food review
 
-Matt logs meals by typing on his iPhone. The offline parser does most of the work, but it misses some foods, guesses portions and can't judge catered lunches. Your job: go through every meal that hasn't been reviewed yet, **fix it directly** (Matt chose automatic fixes), leave a short note on each, write a weekly note, then report back in chat.
+Matt logs meals by typing on his iPhone. The offline parser does most of the work, but it misses some foods, guesses portions and can't judge catered lunches. Your job: go through every meal that hasn't been reviewed yet, **fix it directly** (Matt chose automatic fixes), leave a short note on each, write a note for the day (plus a week summary when a week ends), then report back in chat.
 
 Everything goes through `node scripts/food-tool.mjs` (run from the repo root). It reads and writes the live Cloudflare D1 database safely: each write gets a fresh revision number so his devices sync it, and a meal is skipped if it changed on a device since you pulled it. Never write SQL to D1 yourself for this.
 
@@ -21,7 +21,10 @@ Everything goes through `node scripts/food-tool.mjs` (run from the repo root). I
    - `show <mealId>`: the full meal JSON, to copy and edit.
 5. **Write the changes** to `.food-review/changes.json` (the folder is git-ignored), in the format below. Include **every** pending meal, even ones that need no change (they still get a note, which marks them reviewed).
 6. **Push.** Run `node scripts/food-tool.mjs push .food-review/changes.json`. If any meal is reported `SKIPPED`, pull again and redo just those.
-7. **Weekly note.** Run `node scripts/food-tool.mjs analyse` (the last 7 days against targets, plus the app's own tips). Write 2–4 short lines (see "The weekly note") and push them as `note`. You can push the note in the same file as the meals, or on its own: `{ "note": "..." }`.
+7. **Notes.** Run `node scripts/food-tool.mjs analyse` (the last 7 days against targets, the app's own tips, and the daily notes already written this week and last). Then:
+   - **Day note:** write 2–4 short lines (see "The day note") and push them as `note`. It belongs to today and shows on the Food tab on this day only. Running again on the same day replaces it.
+   - **Week summary:** if today is Sunday, also push `weekNote` for this week. If `analyse` says last week has "no summary yet" and had any logged days, push `weekNote` with `"weekOf": "<last week's Monday>"`. See "The week summary".
+   - You can push notes in the same file as the meals, or on their own: `{ "note": "...", "weekNote": "...", "weekOf": "2026-11-30" }`.
 8. **Report back** in chat (see "Report").
 
 ## The changes file
@@ -35,7 +38,9 @@ Everything goes through `node scripts/food-tool.mjs` (run from the repo root). I
       "data": { "...the whole meal object from show, edited...": "", "review": { "note": "What changed and why.", "by": "claude" } }
     }
   ],
-  "note": "Line one.\nLine two."
+  "note": "Line one.\nLine two.",
+  "weekNote": "Optional: the week summary (see step 7).",
+  "weekOf": "Optional: that week's Monday, YYYY-MM-DD. Default: this week."
 }
 ```
 
@@ -91,9 +96,9 @@ Everything goes through `node scripts/food-tool.mjs` (run from the repo root). I
 - Then at most one useful observation, for example: "That's 40 g of protein, a good chunk of the day." / "The teriyaki sauce counts as one of your gluten meals." / "Quite salty, at about 3 g."
 - If nothing changed, a short check is enough: "Looks right. Good fibre from the oats."
 
-## The weekly note
+## The day note
 
-Two to four lines, each one sentence, based on `analyse`. Lead with what's going well, then the one or two most useful gaps, each with a concrete food idea that fits his preferences (no seafood, mostly gluten-free, no dairy milk). For example:
+Two to four lines, each one sentence, based on `analyse`. Focus on today and the last few days, and don't repeat what earlier notes this week already said. Lead with what's going well, then the one or two most useful gaps, each with a concrete food idea that fits his preferences (no seafood, mostly gluten-free, no dairy milk). For example:
 
 ```
 Protein has been on target 4 days running: nice work.
@@ -103,12 +108,16 @@ Water drops on weekends; a Hydro Flask with each meal covers it.
 
 If he logged alcohol, add a practical line about water or the next day, never a judgement.
 
+## The week summary
+
+Three to five lines that pull the week's daily notes and numbers together, shown at the top of that week on the Progress tab: the week's best habit, how the main gaps moved over the week, and one thing to carry into next week. Don't list each day; the daily notes sit underneath it.
+
 ## Report
 
 In chat, keep it short:
 1. **How many meals** were reviewed and changed, plus any skipped.
 2. **A small table:** date, meal, what changed. Leave out meals with no change.
-3. **The weekly note** as written.
+3. **The day note** (and the week summary, if written) as written.
 4. **Anything for Matt to do:** for example, a label photo would make a product exact, or a code change needs committing.
 
 Then tell him the changes reach his phone on its next sync (opening the app does it).

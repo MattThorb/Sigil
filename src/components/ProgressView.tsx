@@ -8,6 +8,7 @@ import { dailyTargets } from '../food/nutrients';
 import { Icon } from './Icon';
 import FoodWeek from './FoodWeek';
 import FoodStats from './FoodStats';
+import { noteLines, useClaudeNotes } from '../food/notes';
 
 interface Props {
   index: FoodIndex | null;
@@ -39,8 +40,36 @@ export default function ProgressView({ index, profile, onPickDay }: Props) {
         <button className="round-btn" aria-label="Next week" onClick={() => setDate(addDays(date, 7) > today ? today : addDays(date, 7))} disabled={end >= today}><Icon name="right" size={20} /></button>
       </div>
       <FoodWeek week={week} targets={targets} profile={profile} today={today} selected={sel} onSelect={setSel} onPickDay={onPickDay} />
+      <WeekNotes start={start} onPickDay={onPickDay} />
       <FoodStats index={index} profile={profile} />
     </div>
+  );
+}
+
+/** Claude's notes for the week: the end-of-week summary (once written), then each day's note. */
+function WeekNotes({ start, onPickDay }: { start: string; onPickDay: (date: string) => void }) {
+  const notes = useClaudeNotes();
+  const summary = notes.weeks[start];
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((d) => notes.days[d]?.text);
+  if (!summary?.text && !days.length) return null;
+  return (
+    <section className="claude-note week-notes">
+      <div className="cn-head"><Icon name="sparkle" size={14} /> Claude's notes</div>
+      {summary?.text && (
+        <div className="wn-summary">
+          <div className="wn-label">The week in short</div>
+          {noteLines(summary.text).map((l, i) => <p key={i}>{l}</p>)}
+        </div>
+      )}
+      {days.map((d) => (
+        <div key={d} className="wn-day">
+          <button className="wn-label" onClick={() => onPickDay(d)}>
+            {new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })}
+          </button>
+          {noteLines(notes.days[d].text).map((l, i) => <p key={i}>{l}</p>)}
+        </div>
+      ))}
+    </section>
   );
 }
 

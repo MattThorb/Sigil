@@ -16,6 +16,7 @@ import NutrientWheel, { GuideButton, WheelCaption } from './NutrientWheel';
 import NutrientGuide from './NutrientGuide';
 import { NutrientTable } from './NutrientBits';
 import { describeAmount } from '../food/units';
+import { noteLines, useClaudeNotes } from '../food/notes';
 
 interface Props {
   date: string;
@@ -224,7 +225,7 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
 
       {/* Your meals come first; tips and notes follow, so they don't push the log down the screen. */}
       <Tips advice={advice} />
-      <ClaudeNote />
+      <ClaudeNote date={date} />
 
       <NutrientTable totals={day.totals} targets={targets} title="All nutrients" />
       <p className="hint today-foot">This week: {week.glutenMeals} of ~{profile.prefs.glutenPerWeek} gluten meals · {Math.round(week.units * 10) / 10} of {WEEKLY_UNITS} units</p>
@@ -347,18 +348,14 @@ function Tips({ advice }: { advice: Advice[] }) {
   );
 }
 
-/** The weekly note from the last /food-review run (setting 'claudeNote'), shown for 8 days. */
-export function ClaudeNote() {
-  const note = useLiveQuery(async () => {
-    const s = await db.settings.get('claudeNote');
-    return s && !s.deleted ? (s.value as { at: number; text: string }) : null;
-  }, []);
-  if (!note?.text || Date.now() - note.at > 8 * 86400000) return null;
-  const when = new Date(note.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+/** Claude's note for this day only (from a /food-review run that day). The whole week's notes are on Progress. */
+export function ClaudeNote({ date }: { date: string }) {
+  const note = useClaudeNotes().days[date];
+  if (!note?.text) return null;
   return (
     <div className="claude-note">
-      <div className="cn-head"><Icon name="sparkle" size={14} /> Claude's notes <span>· {when}</span></div>
-      {note.text.split(/\n+/).map((line, i) => <p key={i}>{line.replace(/^[-•]\s*/, '')}</p>)}
+      <div className="cn-head"><Icon name="sparkle" size={14} /> Claude's note</div>
+      {noteLines(note.text).map((line, i) => <p key={i}>{line}</p>)}
     </div>
   );
 }
