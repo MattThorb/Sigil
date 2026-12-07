@@ -6,7 +6,7 @@ import { findLocalBarcode, lookupBarcode, productName, productToFood } from '../
 import BarcodeScanner from './BarcodeScanner';
 import CustomFoodSheet from './CustomFoodSheet';
 import { applyAutocomplete, autocomplete, gramsFor, parseMeal, toMealItem, type ParsedItem } from '../food/parse';
-import { itemNutrients, sumItems, dayOfWeek } from '../food/analysis';
+import { addDays, itemNutrients, sumItems, dayOfWeek, todayStr } from '../food/analysis';
 import { tagChips } from '../food/tags';
 import { describeAmount, quickAmounts } from '../food/units';
 import { DRINK_PRESETS, SIZES, SLOTS, platesFor, scalePlate } from '../food/presets';
@@ -30,6 +30,14 @@ interface Props {
 }
 
 type Row = ParsedItem;
+
+/** "For today", "For yesterday" or "For Tuesday 1 December": which day the meal goes on. */
+function dayLabel(d: string): string {
+  const today = todayStr();
+  if (d === today) return 'For today';
+  if (d === addDays(today, -1)) return 'For yesterday';
+  return 'For ' + new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+}
 
 /** Items are matched to edits by the text they came from (plus a count, for combos like "full english"). */
 function keysFor(items: { text: string }[]): string[] {
@@ -256,7 +264,17 @@ export default function MealSheet({ meal, isNew, preset, index, indexError, prof
         >
           <div className="sheet-handle" />
           <div className="sheet-top">
-            <div className="meal-title">{preset ? 'Edit usual meal' : isNew ? 'Log food' : 'Edit meal'}</div>
+            <div className="meal-title">
+              {preset ? 'Edit usual meal' : isNew ? 'Log food' : 'Edit meal'}
+              {!preset && (
+                <span className={`meal-day ${date !== todayStr() ? 'past' : ''}`}>
+                  {dayLabel(date)}
+                  {isNew && date !== todayStr() && (
+                    <button className="meal-day-fix" onClick={() => setDate(todayStr())}>Change to today</button>
+                  )}
+                </span>
+              )}
+            </div>
             <button className="close-btn" onClick={close} aria-label="Close">
               <Icon name="x" size={22} />
             </button>

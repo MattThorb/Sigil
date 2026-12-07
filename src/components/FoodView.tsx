@@ -103,6 +103,14 @@ export default function FoodView({ date, setDate, index, indexError, profile, sa
 
       <DayStrip date={date} today={today} days={week.days} kcalTarget={targets.kcal} onPick={setDate} />
 
+      {date !== today && (
+        <div className="past-day-bar" role="status">
+          <Icon name="clock" size={16} />
+          <span>Food you add now goes on <b>{date === addDays(today, -1) ? 'yesterday' : longDay(date, 'full')}</b></span>
+          <button className="pill-btn" onClick={() => setDate(today)}>Back to today</button>
+        </div>
+      )}
+
       <section className="hero-card">
         <div className="hero-text">
           <span className="hero-label">{left >= 0 ? 'Calories left' : 'Over target'}</span>

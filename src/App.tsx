@@ -25,6 +25,8 @@ import { slotForNow } from './food/presets';
 export type View = 'today' | 'progress' | 'more' | 'web' | 'list' | 'inbox' | 'stats';
 /** Task screens live under More for now (food comes first). */
 const TASK_VIEWS: View[] = ['web', 'list', 'inbox', 'stats'];
+/** How long a picked past day stays on the Food tab before the app goes back to today. */
+const STALE_DAY_MS = 30 * 60 * 1000;
 
 export default function App() {
   const tasks = useLiveQuery(() => db.tasks.filter((t) => !t.deleted).toArray(), [], []);
@@ -40,31 +42,56 @@ export default function App() {
   const updateReady = useUpdateReady();
 
   // Diet tracker. Food is the landing screen, so the food list loads straight away.
-  const [foodDate, setFoodDate] = useState(todayStr());
+  const [foodDate, setFoodDateRaw] = useState(todayStr());
+  // When another day was last picked. A past day only "sticks" for a while, so food isn't logged on it by accident.
+  const pickedAt = useRef(Date.now());
+  const setFoodDate = (d: string) => {
+    pickedAt.current = Date.now();
+    setFoodDateRaw(d);
+  };
+  /** The day to log on: back to today if a past day was picked more than 30 minutes ago. */
+  const freshFoodDate = () => {
+    const now = todayStr();
+    if (foodDate === now || Date.now() - pickedAt.current < STALE_DAY_MS) return foodDate;
+    setFoodDate(now);
+    return now;
+  };
   const [mealSheet, setMealSheet] = useState<{ meal: Meal; isNew: boolean; preset?: SavedMeal; startScan?: boolean } | null>(null);
   const profile = useDietProfile();
   const savedMeals = useSavedMeals();
   const food = useFoodIndex(profile, true);
   const taskView = TASK_VIEWS.includes(view);
-  const newMeal = (startScan = false) =>
-    setMealSheet({ meal: blankMeal({ date: foodDate, slot: foodDate === todayStr() ? slotForNow() : 'snack' }), isNew: true, startScan });
+  const newMeal = (startScan = false) => {
+    const date = freshFoodDate();
+    setMealSheet({ meal: blankMeal({ date, slot: date === todayStr() ? slotForNow() : 'snack' }), isNew: true, startScan });
+  };
   const editSaved = (s: SavedMeal) =>
     setMealSheet({ meal: blankMeal({ id: s.id, slot: s.slot, date: foodDate, text: s.text, items: s.items }), isNew: false, preset: s });
-  // Left open overnight: when the app comes back on a new day and was showing "today", move to the new today.
+  // Coming back to the app: if it was showing "today" and the day has changed, or another day was picked
+  // more than 30 minutes ago, show today. (iOS can keep the app in memory for days.)
   const shownToday = useRef(todayStr());
   useEffect(() => {
     const onShow = () => {
       if (document.visibilityState !== 'visible') return;
       const now = todayStr();
-      if (now === shownToday.current) return;
-      setFoodDate((d) => (d === shownToday.current ? now : d));
+      const stale = Date.now() - pickedAt.current >= STALE_DAY_MS;
+      setFoodDateRaw((d) => {
+        if (d === now) return d;
+        if (d === shownToday.current || stale) {
+          pickedAt.current = Date.now();
+          return now;
+        }
+        return d;
+      });
       shownToday.current = now;
     };
     document.addEventListener('visibilitychange', onShow);
     window.addEventListener('focus', onShow);
+    window.addEventListener('pageshow', onShow);
     return () => {
       document.removeEventListener('visibilitychange', onShow);
       window.removeEventListener('focus', onShow);
+      window.removeEventListener('pageshow', onShow);
     };
   }, []);
 
