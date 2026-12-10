@@ -83,6 +83,7 @@ Everything goes through `node scripts/food-tool.mjs` (run from the repo root). I
 
   Fix amounts that are clearly off, for example 100 ml of milk on cereal or a 300 g "bowl" of granola. Leave anything plausible alone, and don't fiddle with amounts he typed himself.
 - **Catered work lunch** (flag `[catered work lunch]`, Mon–Wed): portions are guesses. Make the plate realistic for a canteen lunch (about 500–800 kcal) and mark items `estimate: true`. If the description suggests seafood, spicy food or lots of garlic, mention it gently.
+  - **Wednesdays are ordered in** from local restaurants (through &Dine), not served from the canteen. Build these from the menu description (for example a burrito box: rice, filling, beans, salsa, cheese, soured cream, lettuce) at that restaurant's typical portions, which run larger (about 700–900 kcal).
 - **Combos:** if he typed a whole meal as one thing that the app split oddly, rebuild it from sensible parts.
 - **Duplicates:** if the same meal appears twice on the same day with the same text, leave both in place and mention it in the note. Never delete.
 

@@ -155,6 +155,7 @@ export const CATALOGUE: CatalogueEntry[] = [
   c('ham', 'Ham', ['ham', 'sliced ham'], { slice: 23 }),
   c('turkey', 'Turkey, breast, fillet, grilled, meat only', ['turkey', 'turkey breast'], { portion: 130 }),
   c('pork-mince', 'Pork, mince, stewed', ['pork mince'], { portion: 125 }),
+  c('pulled-pork', 'Pork, hand, shoulder joint, roasted, lean and fat', ['pulled pork', 'pork shoulder', 'carnitas'], { portion: 120 }),
   c('lamb-mince', 'Lamb, mince, stewed', ['lamb mince'], { portion: 125 }),
   c('burger-patty', 'Burger, beef, 98-99% beef, grilled', ['beef burger', 'burger patty', 'beef patty'], { burger: 85 }),
   c('burger', 'Burger, beef, with bun, grilled, homemade', ['burger', 'burger and bun', 'cheeseburger meal'], { burger: 220 }),
@@ -271,6 +272,11 @@ export const CATALOGUE: CatalogueEntry[] = [
   c('chickpeas', 'Beans, chick peas, canned, re-heated, drained', ['chickpeas', 'chick peas'], { portion: 80, can: 240 }),
   c('lentils', 'Lentils, red, split, dried, boiled in unsalted water', ['lentils', 'red lentils'], { portion: 80 }),
   c('kidney-beans', 'Beans, red kidney, canned in water, re-heated, drained', ['kidney beans'], { portion: 80 }),
+  // Not in CoFID. Cooked black beans, lightly salted as restaurants and burrito bars serve them.
+  own('black-beans', 'Black beans', {
+    kcal: 132, prot: 8.9, carb: 23.7, sugar: 0.3, fibre: 8.7, fat: 0.5, sat: 0.1, salt: 0.6, lactose: 0, water: 66,
+    potassium: 355, calcium: 27, magnesium: 70, iron: 2.1, zinc: 1.1, selenium: 1, folate: 149, vitA: 0, vitC: 0, vitD: 0, b12: 0,
+  }, ['black beans', 'black bean', 'black turtle beans', 'frijoles'], { portion: 80, can: 240, spoon: 40 }, 'portion', { group: 'DB' }),
 
   // ---------- snacks ----------
   c('almonds', 'Almonds, whole kernels', ['almonds'], { handful: 30 }),
@@ -298,6 +304,11 @@ export const CATALOGUE: CatalogueEntry[] = [
   c('mozzarella', 'Cheese, Mozzarella, fresh', ['mozzarella'], { portion: 60, ball: 125 }),
   c('parmesan', 'Cheese, Parmesan, fresh', ['parmesan', 'parmigiano'], { tbsp: 10 }),
   c('feta', 'Cheese, Feta', ['feta'], { portion: 30 }),
+  // Not in CoFID. Typical UK full-fat soured cream.
+  own('soured-cream', 'Soured cream', {
+    kcal: 191, prot: 2.7, carb: 3.9, sugar: 3.9, fibre: 0, fat: 18.4, sat: 11.5, salt: 0.1, lactose: 3.9, water: 74,
+    potassium: 141, calcium: 93, magnesium: 9, iron: 0.1, zinc: 0.3, iodine: 20, selenium: 1, folate: 10, vitA: 180, vitC: 1, vitD: 0.1, b12: 0.3,
+  }, ['sour cream', 'soured cream'], { tbsp: 15, dollop: 30, portion: 30 }, 'dollop', { group: 'BA' }),
   c('halloumi', 'Cheese, Halloumi', ['halloumi'], { portion: 80, slice: 25 }),
   c('ice-cream-dairy-free', 'Ice cream, non dairy, vanilla, soft scoop', ['dairy free ice cream', 'vegan ice cream', 'oat ice cream'], { scoop: 60 }),
   c('sorbet', 'Sorbet, fruit', ['sorbet'], { scoop: 60 }),
