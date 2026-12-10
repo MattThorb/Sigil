@@ -175,6 +175,10 @@ export const CATALOGUE: CatalogueEntry[] = [
   }, ['boots a-z', 'boots a to z', 'a-z multivitamin', 'multivitamin', 'multivit', 'vitamin tablet', 'vitamins'], { tablet: 1 }, 'tablet', { src: 'label' }),
   own('protein-shake', 'Protein shake (whey, made with water)', { kcal: 380, prot: 75, carb: 8, sugar: 6, fibre: 0, fat: 6, sat: 3.5, salt: 0.5, calcium: 450, lactose: 5 },
     ['protein shake', 'whey', 'protein powder', 'scoop of protein', 'protein'], { scoop: 30 }, 'scoop'),
+  // Gluten free. Contains a little lactose (milk powder in the chocolate), too little to flag.
+  own('nv-protein-peanut', 'Nature Valley Protein Peanut & Chocolate bar', {
+    kcal: 489, fat: 28.3, sat: 7.4, carb: 27.5, sugar: 17.2, fibre: 11, prot: 25.6, salt: 0.94,
+  }, ['nature valley protein', 'nature valley protein bar', 'nature valley peanut', 'nature valley bar', 'nature valley', 'peanut protein bar'], { bar: 40, pack: 160 }, 'bar', { src: 'label', addTags: TAG.glutenFree }),
   own('protein-bar', 'Protein bar', { kcal: 370, prot: 33, carb: 35, sugar: 5, fibre: 10, fat: 13, sat: 6, salt: 0.5 },
     ['protein bar', 'grenade bar', 'barebells'], { bar: 60 }, 'bar'),
 
